@@ -46,6 +46,18 @@ class EditorStateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.state.set_axis("Q")
 
+    def test_coordinate_space_and_snapping_settings(self):
+        self.state.set_coordinate_space("Local")
+        self.assertEqual(self.state.coordinate_space, "Local")
+        self.state.set_coordinate_space("Monde")
+        self.assertEqual(self.state.coordinate_space, "Monde")
+        with self.assertRaises(ValueError):
+            self.state.set_coordinate_space("Camera")
+        self.state.set_snap_enabled(True)
+        self.assertTrue(self.state.snap_enabled)
+        self.state.set_snap_enabled(False)
+        self.assertFalse(self.state.snap_enabled)
+
     def test_move_nudge_changes_only_selected_axis(self):
         self.state.select(self.obj)
         self.state.set_axis("X")
