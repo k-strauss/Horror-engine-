@@ -18,6 +18,7 @@ class SceneSerializationTests(unittest.TestCase):
             Transform(Vector3(2, 1, -3), Quaternion.from_axis_angle(Vector3.UP, 0.4), Vector3(1, 2, 1)),
             "root-id",
         )
+        root.active = False
         mesh_component = root.add_component(MeshComponent(create_cube(2)))
         mesh_component.enabled = False
         child = GameObject("Sol", Transform(position=Vector3(0, -2, 0)), "child-id")
@@ -36,6 +37,7 @@ class SceneSerializationTests(unittest.TestCase):
         root = restored.find_by_id("root-id")
         child = restored.find_by_id("child-id")
         self.assertEqual(root.name, "Porte principale")
+        self.assertFalse(root.active)
         self.assertEqual(root.transform.position, Vector3(2, 1, -3))
         self.assertAlmostEqual(root.transform.rotation.y, original.find_by_id("root-id").transform.rotation.y)
         self.assertEqual(root.transform.scale, Vector3(1, 2, 1))
@@ -58,6 +60,9 @@ class SceneSerializationTests(unittest.TestCase):
             SceneSerializer.from_dict({"format": "other", "version": 1})
         data = SceneSerializer.to_dict(self.make_scene())
         data["version"] = 99
+        with self.assertRaises(ValueError):
+            SceneSerializer.from_dict(data)
+        data["version"] = 1.0
         with self.assertRaises(ValueError):
             SceneSerializer.from_dict(data)
 
