@@ -48,6 +48,9 @@ class ViewportSystem(EngineSystem):
                 self.camera.zoom(-1.0)
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 2:
             self._orbiting = False
+        elif event.type == pygame.MOUSEMOTION and self._orbiting:
+            delta_x, delta_y = getattr(event, "rel", (0, 0))
+            self.camera.orbit(delta_x, delta_y)
         elif event.type == pygame.MOUSEWHEEL:
             self.camera.zoom(float(event.y))
 
