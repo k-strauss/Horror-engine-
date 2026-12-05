@@ -203,7 +203,7 @@ class EditorUISystem(EngineSystem):
     def _draw_tools(self) -> None:
         width, height = pygame.display.get_window_size()
         imgui.set_next_window_position(270, max(10, height - 90))
-        imgui.set_next_window_size(max(300, width - 590), 78)
+        imgui.set_next_window_size(max(300, width - 590), 112)
         imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
         for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
             if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
