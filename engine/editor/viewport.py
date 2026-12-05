@@ -74,7 +74,8 @@ class ViewportSystem(EngineSystem):
             distance = ray_aabb_distance(origin, direction, minimum, maximum)
             if distance is not None and distance < nearest_distance:
                 nearest, nearest_distance = obj, distance
-        self.state.select(nearest)
+        additive = bool(pygame.key.get_mods() & pygame.KMOD_CTRL)
+        self.state.select(nearest, additive=additive, toggle=additive)
 
     def _project_to_screen(self, point: Vector3) -> tuple[float, float] | None:
         width, height = self.engine.window_size
@@ -168,6 +169,20 @@ class ViewportSystem(EngineSystem):
             self._handle_editor_key(event.key)
 
     def _handle_editor_key(self, key: int) -> None:
+        if key == pygame.K_DELETE:
+            selected = self.state.selected_objects
+            for obj in selected:
+                ancestor = obj.parent
+                covered = False
+                while ancestor is not None:
+                    if self.state.is_selected(ancestor):
+                        covered = True
+                        break
+                    ancestor = ancestor.parent
+                if not covered:
+                    self.scene_system.active_scene.remove_object(obj, recursive=True)
+            self.state.clear_selection()
+            return
         if self.state.selected is None:
             return
         modes = {pygame.K_w: "Déplacer", pygame.K_e: "Tourner", pygame.K_r: "Échelle"}
@@ -190,9 +205,6 @@ class ViewportSystem(EngineSystem):
         elif key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
             self.state.set_axis("Y")
             self.state.nudge(1 if key == pygame.K_PAGEUP else -1)
-        elif key == pygame.K_DELETE:
-            self.scene_system.active_scene.remove_object(self.state.selected, recursive=True)
-            self.state.select(None)
 
     def update(self, delta_time: float) -> None:
         if not self.engine:
@@ -220,9 +232,13 @@ class ViewportSystem(EngineSystem):
                 return
             component = game_object.get_component(MeshComponent)
             if component is not None and component.enabled:
-                selected = game_object is self.state.selected
+                selected = self.state.is_selected_or_child(game_object)
                 color = (1.0, 0.62, 0.12) if selected else (0.72, 0.76, 0.82)
-                self.renderer.draw(component.mesh, game_object.world_matrix(), view, projection, color)
+                model = game_object.world_matrix()
+                self.renderer.draw(component.mesh, model, view, projection, color)
+                if selected:
+                    outline_color = (1.0, 0.78, 0.18) if self.state.is_selected(game_object) else (0.25, 0.82, 1.0)
+                    self.renderer.draw_outline(component.mesh, model, view, projection, outline_color)
             for child in tuple(game_object.children):
                 draw_branch(child)
 
