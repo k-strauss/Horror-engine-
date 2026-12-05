@@ -225,6 +225,9 @@ class MeshRenderer:
             end = position + direction * size
             vertices = array("f")
             if mode == "Tourner":
+                # Le rayon reste visible pour offrir une poignée de glissement,
+                # tandis que l'anneau indique le plan de rotation.
+                vertices.extend((*position.to_tuple(), *end.to_tuple()))
                 reference = Vector3.UP if abs(direction.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
                 tangent = direction.cross(reference).normalized()
                 bitangent = direction.cross(tangent).normalized()
