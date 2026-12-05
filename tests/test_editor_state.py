@@ -1,0 +1,56 @@
+"""Tests de l'état de sélection et des outils de transformation."""
+import unittest
+from engine.editor.editor_state import EditorState
+from engine.math import Transform, Vector3
+from engine.scene import GameObject, Scene, SceneSystem
+
+class EditorStateTests(unittest.TestCase):
+    def setUp(self):
+        scene = Scene("Test")
+        self.obj = GameObject("Cube", Transform(position=Vector3.ZERO))
+        scene.add_object(self.obj)
+        self.system = SceneSystem(scene)
+        self.state = EditorState(self.system)
+
+    def test_select_only_object_from_active_scene(self):
+        self.state.select(self.obj)
+        self.assertIs(self.state.selected, self.obj)
+        with self.assertRaises(ValueError):
+            self.state.select(GameObject("Intrus"))
+
+    def test_modes_and_axes_are_validated(self):
+        self.state.set_mode("Échelle")
+        self.state.set_axis("Y")
+        self.assertEqual(self.state.mode, "Échelle")
+        self.assertEqual(self.state.axis, "Y")
+        with self.assertRaises(ValueError):
+            self.state.set_mode("Voler")
+        with self.assertRaises(ValueError):
+            self.state.set_axis("Q")
+
+    def test_move_nudge_changes_only_selected_axis(self):
+        self.state.select(self.obj)
+        self.state.set_axis("X")
+        self.assertTrue(self.state.nudge(1, 0.5))
+        self.assertEqual(self.obj.transform.position, Vector3(0.5, 0, 0))
+
+    def test_scale_never_reaches_zero(self):
+        self.state.select(self.obj)
+        self.state.set_mode("Échelle")
+        self.state.set_axis("XYZ")
+        self.state.nudge(-1, 100)
+        self.assertEqual(self.obj.transform.scale, Vector3(0.01, 0.01, 0.01))
+
+    def test_rotation_mode_does_not_claim_unsupported_nudge(self):
+        self.state.select(self.obj)
+        self.state.set_mode("Tourner")
+        self.assertFalse(self.state.nudge(1))
+
+    def test_removed_selection_is_cleared(self):
+        self.state.select(self.obj)
+        self.system.active_scene.remove_object(self.obj)
+        self.state.validate_selection()
+        self.assertIsNone(self.state.selected)
+
+if __name__ == "__main__":
+    unittest.main()
