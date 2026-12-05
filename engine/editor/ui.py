@@ -81,13 +81,14 @@ class EditorUISystem(EngineSystem):
         def draw_object(obj: GameObject) -> None:
             imgui.push_id(obj.id)
             flags = imgui.TREE_NODE_DEFAULT_OPEN
-            if self.state.selected is obj:
+            if self.state.is_selected(obj):
                 flags |= imgui.TREE_NODE_SELECTED
             if not obj.children:
                 flags |= imgui.TREE_NODE_LEAF
             opened = imgui.tree_node(obj.name, flags)
             if imgui.is_item_clicked():
-                self.state.select(obj)
+                additive = bool(pygame.key.get_mods() & pygame.KMOD_CTRL)
+                self.state.select(obj, additive=additive, toggle=additive)
             if opened:
                 for child in tuple(obj.children):
                     draw_object(child)
@@ -129,9 +130,19 @@ class EditorUISystem(EngineSystem):
         if imgui.button("+ Monstre"):
             create("monster")
 
-        if imgui.button("Supprimer l'objet sélectionné") and self.state.selected is not None:
-            scene.remove_object(self.state.selected, recursive=True)
-            self.state.select(None)
+        if imgui.button("Supprimer la sélection") and self.state.selected_objects:
+            selected = self.state.selected_objects
+            for obj in selected:
+                ancestor = obj.parent
+                covered = False
+                while ancestor is not None:
+                    if self.state.is_selected(ancestor):
+                        covered = True
+                        break
+                    ancestor = ancestor.parent
+                if not covered:
+                    scene.remove_object(obj, recursive=True)
+            self.state.clear_selection()
 
         imgui.separator()
         imgui.text("FICHIERS DE SCÈNE")
@@ -152,6 +163,8 @@ class EditorUISystem(EngineSystem):
         imgui.set_next_window_size(300, 460, condition=imgui.ONCE)
         imgui.begin("Inspecteur", True)
         obj = self.state.selected
+        if len(self.state.selected_objects) > 1:
+            imgui.text(f"{len(self.state.selected_objects)} objets sélectionnés — édition de la cible principale")
         if obj is None:
             imgui.text_disabled("Aucun objet sélectionné")
             imgui.text_wrapped("Sélectionnez un objet dans la hiérarchie ou directement dans la vue 3D.")
@@ -197,6 +210,8 @@ class EditorUISystem(EngineSystem):
                 self.state.set_mode(mode)
             imgui.same_line()
         imgui.new_line()
+        if self.state.selected_objects:
+            imgui.text(f"Sélection : {len(self.state.selected_objects)} objet(s)")
         imgui.text("Axe :")
         imgui.same_line()
         for axis in ("X", "Y", "Z", "XYZ"):
