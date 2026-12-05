@@ -10,6 +10,7 @@ from engine.scene import SceneSystem
 from .camera import EditorCamera
 from .editor_state import EditorState
 from .picking import ray_aabb_distance
+from .gizmo_math import GizmoMath
 
 class ViewportSystem(EngineSystem):
     """Affiche la scène et pilote caméra, picking et outils clavier."""
@@ -27,7 +28,10 @@ class ViewportSystem(EngineSystem):
         self.engine = None
         self._orbiting = False
         self._drag_axis: Vector3 | None = None
+        self._drag_axis_name: str | None = None
         self._drag_screen_vector = (0.0, 0.0)
+        self._drag_center_screen = (0.0, 0.0)
+        self._drag_mode = "Déplacer"
         self._drag_start_mouse = (0, 0)
         self._drag_start_position = Vector3.ZERO
         self._drag_start_scale = Vector3.ONE
@@ -86,6 +90,21 @@ class ViewportSystem(EngineSystem):
         ndc_x, ndc_y = clip.x / clip.w, clip.y / clip.w
         return ((ndc_x + 1.0) * 0.5 * width, (1.0 - ndc_y) * 0.5 * height)
 
+    def _gizmo_axes(self, obj) -> dict[str, Vector3]:
+        """Construit les axes du gizmo dans le repère choisi."""
+        basis = {
+            "X": Vector3.RIGHT,
+            "Y": Vector3.UP,
+            "Z": Vector3(0, 0, 1),
+        }
+        if self.state.coordinate_space == "Monde":
+            return basis
+        world = obj.world_matrix()
+        return {
+            name: world.transform_direction(axis).normalized()
+            for name, axis in basis.items()
+        }
+
     def _begin_gizmo_drag(self, mouse: tuple[int, int]) -> bool:
         obj = self.state.selected
         if obj is None or self.engine is None:
@@ -93,25 +112,21 @@ class ViewportSystem(EngineSystem):
         center = self._project_to_screen(obj.world_position)
         if center is None:
             return False
-        candidates = (Vector3.RIGHT, Vector3.UP, Vector3(0, 0, 1))
-        best = None
-        best_distance = 13.0
-        for axis in candidates:
-            endpoint = self._project_to_screen(obj.world_position + axis * 1.25)
-            if endpoint is None:
-                continue
-            vx, vy = endpoint[0] - center[0], endpoint[1] - center[1]
-            length_squared = vx * vx + vy * vy
-            if length_squared <= 1e-6:
-                continue
-            t = max(0.0, min(1.0, ((mouse[0] - center[0]) * vx + (mouse[1] - center[1]) * vy) / length_squared))
-            closest_x, closest_y = center[0] + t * vx, center[1] + t * vy
-            distance = ((mouse[0] - closest_x) ** 2 + (mouse[1] - closest_y) ** 2) ** 0.5
-            if distance < best_distance:
-                best_distance, best = distance, (axis, (vx, vy))
+        axes = self._gizmo_axes(obj)
+        endpoints = {
+            name: self._project_to_screen(obj.world_position + axis * 1.25)
+            for name, axis in axes.items()
+        }
+        allowed = ("X", "Y", "Z") if self.state.axis == "XYZ" else (self.state.axis,)
+        best = GizmoMath.closest_axis(
+            mouse, center, endpoints, threshold=14.0, allowed=allowed
+        )
         if best is None:
             return False
-        self._drag_axis, self._drag_screen_vector = best
+        self._drag_axis_name, self._drag_screen_vector = best
+        self._drag_axis = axes[self._drag_axis_name]
+        self._drag_center_screen = center
+        self._drag_mode = self.state.mode
         self._drag_start_mouse = mouse
         self._drag_start_position = obj.transform.position
         self._drag_start_scale = obj.transform.scale
@@ -120,25 +135,41 @@ class ViewportSystem(EngineSystem):
 
     def _update_gizmo_drag(self, mouse: tuple[int, int]) -> None:
         obj, axis = self.state.selected, self._drag_axis
-        if obj is None or axis is None:
+        if obj is None or axis is None or self._drag_axis_name is None:
             return
-        vx, vy = self._drag_screen_vector
-        length_squared = vx * vx + vy * vy
-        dx = mouse[0] - self._drag_start_mouse[0]
-        dy = mouse[1] - self._drag_start_mouse[1]
-        amount = ((dx * vx + dy * vy) / length_squared) * 1.25
-        local_axis = axis
-        if obj.parent is not None:
-            local_axis = obj.parent.world_matrix().inverse().transform_direction(axis).normalized()
-        if self.state.mode == "Déplacer":
-            obj.transform.position = self._drag_start_position + local_axis * amount
-        elif self.state.mode == "Tourner":
-            delta = Quaternion.from_axis_angle(local_axis, amount)
+        amount = GizmoMath.projected_amount(
+            self._drag_start_mouse, mouse, self._drag_screen_vector, 1.25
+        )
+        if self._drag_mode == "Déplacer":
+            amount = GizmoMath.snapped(amount, self.state.snap_translate, self.state.snap_enabled)
+            world_delta = axis * amount
+            local_delta = world_delta
+            if obj.parent is not None:
+                local_delta = obj.parent.world_matrix().inverse().transform_direction(world_delta)
+            obj.transform.position = self._drag_start_position + local_delta
+        elif self._drag_mode == "Tourner":
+            angle = GizmoMath.rotation_delta(
+                self._drag_center_screen, self._drag_start_mouse, mouse
+            )
+            if self.state.snap_enabled:
+                step = self.state.snap_rotate_degrees * 3.141592653589793 / 180.0
+                angle = GizmoMath.snapped(angle, step, True)
+            local_axis = axis
+            if obj.parent is not None:
+                local_axis = obj.parent.world_matrix().inverse().transform_direction(axis).normalized()
+            delta = Quaternion.from_axis_angle(local_axis, angle)
             obj.transform.rotation = (delta * self._drag_start_rotation).normalized()
-        elif self.state.mode == "Échelle":
-            values = [self._drag_start_scale.x, self._drag_start_scale.y, self._drag_start_scale.z]
-            index = 0 if axis.x else (1 if axis.y else 2)
-            values[index] = max(0.01, values[index] + amount)
+        elif self._drag_mode == "Échelle":
+            factor = GizmoMath.scale_factor(amount)
+            if self.state.snap_enabled:
+                factor = max(0.01, 1.0 + GizmoMath.snapped(factor - 1.0, self.state.snap_scale, True))
+            values = [
+                self._drag_start_scale.x,
+                self._drag_start_scale.y,
+                self._drag_start_scale.z,
+            ]
+            index = {"X": 0, "Y": 1, "Z": 2}[self._drag_axis_name]
+            values[index] = max(0.01, min(10000.0, values[index] * factor))
             obj.transform.scale = Vector3(*values)
 
     def handle_event(self, event) -> None:
@@ -245,7 +276,11 @@ class ViewportSystem(EngineSystem):
         for root in self.scene_system.active_scene.root_objects:
             draw_branch(root)
         if self.state.selected is not None:
-            self.renderer.draw_gizmo(self.state.selected.world_position, view, projection)
+            obj = self.state.selected
+            axes = tuple(self._gizmo_axes(obj)[name] for name in ("X", "Y", "Z"))
+            self.renderer.draw_gizmo(
+                obj.world_position, view, projection, mode=self.state.mode, axes=axes
+            )
 
     def shutdown(self) -> None:
         if self.engine and self.engine.initialized:
