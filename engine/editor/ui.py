@@ -1,0 +1,162 @@
+"""Interface de l'éditeur : hiérarchie, inspecteur et outils."""
+from __future__ import annotations
+import logging
+import imgui
+import pygame
+from imgui.integrations.pygame import PygameRenderer
+from engine.core.system import EngineSystem
+from engine.geometry import MeshComponent, create_cube
+from engine.math import Transform, Vector3
+from engine.scene import GameObject, SceneSystem
+from .editor_state import EditorState
+
+LOGGER = logging.getLogger("horror_engine.editor.ui")
+
+class EditorUISystem(EngineSystem):
+    """Affiche les panneaux de hiérarchie et d'inspection via Dear ImGui."""
+    name = "editor_ui"
+    priority = 300
+
+    def __init__(self, scene_system: SceneSystem, state: EditorState) -> None:
+        if not isinstance(scene_system, SceneSystem) or not isinstance(state, EditorState):
+            raise TypeError("EditorUISystem attend un SceneSystem et un EditorState.")
+        self.scene_system = scene_system
+        self.state = state
+        self.backend: PygameRenderer | None = None
+        self._initialized = False
+        self._new_object_index = 1
+
+    def initialize(self, engine) -> None:
+        imgui.create_context()
+        io = imgui.get_io()
+        io.ini_file_name = None
+        self.backend = PygameRenderer()
+        self._initialized = True
+        LOGGER.info("Interface de l'éditeur initialisée.")
+
+    def handle_event(self, event) -> None:
+        if self.backend is not None:
+            self.backend.process_event(event)
+
+    def update(self, delta_time: float) -> None:
+        if self.backend is not None:
+            self.backend.process_inputs()
+            imgui.new_frame()
+
+    def _draw_hierarchy(self) -> None:
+        scene = self.scene_system.active_scene
+        imgui.set_next_window_position(10, 10, condition=imgui.ONCE)
+        imgui.set_next_window_size(250, 420, condition=imgui.ONCE)
+        imgui.begin("Hiérarchie", True)
+        imgui.text(scene.name)
+        imgui.separator()
+
+        def draw_object(obj: GameObject) -> None:
+            imgui.push_id(obj.id)
+            flags = imgui.TREE_NODE_DEFAULT_OPEN
+            if self.state.selected is obj:
+                flags |= imgui.TREE_NODE_SELECTED
+            if not obj.children:
+                flags |= imgui.TREE_NODE_LEAF
+            opened = imgui.tree_node(obj.name, flags)
+            if imgui.is_item_clicked():
+                self.state.select(obj)
+            if opened:
+                for child in tuple(obj.children):
+                    draw_object(child)
+                imgui.tree_pop()
+            imgui.pop_id()
+
+        for root in scene.root_objects:
+            draw_object(root)
+
+        imgui.separator()
+        if imgui.button("+ Cube"):
+            self._new_object_index += 1
+            obj = GameObject(
+                f"Cube {self._new_object_index}",
+                transform=Transform(position=Vector3(self._new_object_index * 1.5, 0, 0)),
+            )
+            obj.add_component(MeshComponent(create_cube()))
+            scene.add_object(obj)
+            self.state.select(obj)
+        imgui.same_line()
+        if imgui.button("Supprimer") and self.state.selected is not None:
+            scene.remove_object(self.state.selected, recursive=True)
+            self.state.select(None)
+        imgui.end()
+
+    def _draw_inspector(self) -> None:
+        width, _ = pygame.display.get_window_size()
+        imgui.set_next_window_position(max(260, width - 310), 10)
+        imgui.set_next_window_size(300, 460, condition=imgui.ONCE)
+        imgui.begin("Inspecteur", True)
+        obj = self.state.selected
+        if obj is None:
+            imgui.text_disabled("Aucun objet sélectionné")
+            imgui.text_wrapped("Sélectionnez un objet dans la hiérarchie ou directement dans la vue 3D.")
+            imgui.end()
+            return
+        changed, new_name = imgui.input_text("Nom", obj.name, 128)
+        if changed and new_name.strip():
+            obj.name = new_name.strip()
+        changed, active = imgui.checkbox("Actif", obj.active)
+        if changed:
+            obj.active = active
+        imgui.separator()
+        imgui.text("TRANSFORMATION")
+        transform = obj.transform
+        changed, values = imgui.input_float3("Position", transform.position.x, transform.position.y, transform.position.z)
+        if changed:
+            transform.position = Vector3(*values)
+        changed, values = imgui.input_float3("Échelle", transform.scale.x, transform.scale.y, transform.scale.z)
+        if changed:
+            transform.scale = Vector3(*(max(0.01, value) for value in values))
+        imgui.text("Rotation quaternion")
+        q = transform.rotation
+        imgui.text(f"x {q.x:.3f}   y {q.y:.3f}")
+        imgui.text(f"z {q.z:.3f}   w {q.w:.3f}")
+        imgui.separator()
+        imgui.text("COMPOSANTS")
+        if not obj.components:
+            imgui.text_disabled("Aucun composant")
+        for component in obj.components:
+            imgui.bullet_text(type(component).__name__)
+        imgui.end()
+
+    def _draw_tools(self) -> None:
+        width, height = pygame.display.get_window_size()
+        imgui.set_next_window_position(270, max(10, height - 90))
+        imgui.set_next_window_size(max(300, width - 590), 78)
+        imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
+        for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
+            if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
+                self.state.set_mode(mode)
+            imgui.same_line()
+        imgui.new_line()
+        imgui.text("Axe :")
+        imgui.same_line()
+        for axis in ("X", "Y", "Z", "XYZ"):
+            if imgui.radio_button(axis, self.state.axis == axis):
+                self.state.set_axis(axis)
+            imgui.same_line()
+        imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
+        imgui.end()
+
+    def render(self) -> None:
+        if not self._initialized or self.backend is None:
+            return
+        self.state.validate_selection()
+        self._draw_hierarchy()
+        self._draw_inspector()
+        self._draw_tools()
+        imgui.render()
+        self.backend.render(imgui.get_draw_data())
+
+    def shutdown(self) -> None:
+        if self.backend is not None:
+            self.backend.shutdown()
+            self.backend = None
+        if self._initialized:
+            imgui.destroy_context()
+        self._initialized = False
