@@ -246,8 +246,9 @@ class MeshRenderer:
                 else:
                     reference = Vector3.UP if abs(direction.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
                     side = direction.cross(reference).normalized() * (size * 0.10)
-                    vertices.extend(*( (*point.to_tuple(), *(point + side).to_tuple()) for point in (end,) ))
-                    vertices.extend(*( (*point.to_tuple(), *(point + direction.cross(side.normalized()).normalized() * (size * 0.10)).to_tuple()) for point in (end,) ))
+                    marker_up = direction.cross(side.normalized()).normalized() * (size * 0.10)
+                    vertices.extend((*end.to_tuple(), *(end + side).to_tuple()))
+                    vertices.extend((*end.to_tuple(), *(end + marker_up).to_tuple()))
             glBindBuffer(GL_ARRAY_BUFFER, self._gizmo_vbo)
             glBufferData(GL_ARRAY_BUFFER, vertices, GL_DYNAMIC_DRAW)
             glUniform3f(self._uniforms["u_color"], *color)
