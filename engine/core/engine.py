@@ -24,13 +24,15 @@ from OpenGL.GL import (
 )
 
 from .config import EngineConfig
-
+from .events import EventBus
+from .system import EngineSystem
+from .system_manager import SystemManager
 
 LOGGER = logging.getLogger("horror_engine")
 
 
 class Engine:
-    """Gère Pygame, le contexte OpenGL, les événements et le temps moteur."""
+    """Coordonne Pygame, OpenGL, le temps, les événements et les systèmes."""
 
     def __init__(self, config: Optional[EngineConfig] = None) -> None:
         self.config = config or EngineConfig()
@@ -45,9 +47,15 @@ class Engine:
         self.window_size = (self.config.width, self.config.height)
         self.opengl_version = "Inconnue"
         self.opengl_renderer = "Inconnu"
+        self.events = EventBus()
+        self.systems = SystemManager()
+
+    def register_system(self, system: EngineSystem) -> None:
+        """Enregistre un système avant initialize()/run()."""
+        self.systems.register(system)
 
     def initialize(self) -> None:
-        """Initialise SDL/Pygame puis crée un contexte OpenGL 3.3."""
+        """Initialise SDL/Pygame, OpenGL puis les systèmes enregistrés."""
         if self.initialized:
             LOGGER.warning("Le moteur est déjà initialisé.")
             return
@@ -78,7 +86,8 @@ class Engine:
             pygame.display.set_caption(self.config.title)
             try:
                 self.screen = pygame.display.set_mode(
-                    (self.config.width, self.config.height), flags, vsync=int(self.config.vsync)
+                    (self.config.width, self.config.height), flags,
+                    vsync=int(self.config.vsync),
                 )
             except TypeError:
                 # Compatibilité avec les versions de Pygame ne prenant pas vsync en charge.
@@ -87,7 +96,7 @@ class Engine:
                 )
 
             self.window_size = self.screen.get_size()
-            glViewport(0, 0, *self.window_size)
+            glViewport(0, 0, max(1, self.window_size[0]), max(1, self.window_size[1]))
             glEnable(GL_DEPTH_TEST)
             glDepthFunc(GL_LESS)
             glClearColor(*self.config.background_color)
@@ -97,7 +106,9 @@ class Engine:
             self.opengl_version = version.decode("utf-8", errors="replace") if version else "Inconnue"
             self.opengl_renderer = renderer.decode("utf-8", errors="replace") if renderer else "Inconnu"
 
+            # Le moteur est marqué prêt avant les hooks initialize des systèmes.
             self.initialized = True
+            self.systems.initialize(self)
             LOGGER.info("HORROR ENGINE initialisé.")
             LOGGER.info("OpenGL : %s", self.opengl_version)
             LOGGER.info("Carte graphique : %s", self.opengl_renderer)
@@ -107,24 +118,34 @@ class Engine:
             raise
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        """Traite les événements système de base."""
+        """Traite les événements système puis les distribue aux modules."""
         if event.type == pygame.QUIT:
             self.running = False
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             self.running = False
         elif event.type in (pygame.VIDEORESIZE, getattr(pygame, "WINDOWSIZECHANGED", -1)):
-            if self.screen is not None:
-                self.window_size = self.screen.get_size()
-                glViewport(0, 0, *self.window_size)
+            if event.type == pygame.VIDEORESIZE:
+                width = getattr(event, "w", self.window_size[0])
+                height = getattr(event, "h", self.window_size[1])
+            else:
+                width, height = self.screen.get_size() if self.screen else self.window_size
+            self.window_size = (max(1, int(width)), max(1, int(height)))
+            glViewport(0, 0, *self.window_size)
+
+        self.events.emit("input.pygame", event)
+        self.systems.dispatch_event(event)
 
     def update(self, delta_time: float) -> None:
-        """Mettra à jour les scènes et systèmes dans les prochaines étapes."""
-        # Le temps écoulé est conservé ici pour les futurs systèmes du moteur.
-        self.elapsed_time += delta_time
+        """Met à jour le temps global puis tous les systèmes moteur."""
+        self.delta_time = max(0.0, float(delta_time))
+        self.elapsed_time += self.delta_time
+        self.events.emit("engine.update", self.delta_time)
+        self.systems.update(self.delta_time)
 
     def render(self) -> None:
-        """Efface l'image et le tampon de profondeur avant le rendu de la scène."""
+        """Efface les buffers, rend les systèmes puis présente l'image."""
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+        self.systems.render()
         pygame.display.flip()
 
     def run(self) -> None:
@@ -143,8 +164,7 @@ class Engine:
                 previous_time = current_time
 
                 # Évite les grands sauts de simulation après une pause ou un ralentissement.
-                self.delta_time = min(raw_delta, 0.1)
-                self.fps = self.clock.get_fps()
+                self.delta_time = min(max(raw_delta, 0.0), 0.1)
 
                 for event in pygame.event.get():
                     self.handle_event(event)
@@ -155,6 +175,7 @@ class Engine:
                 self.update(self.delta_time)
                 self.render()
                 self.clock.tick(self.config.target_fps)
+                self.fps = self.clock.get_fps()
         except KeyboardInterrupt:
             LOGGER.info("Arrêt demandé depuis le clavier.")
         except Exception:
@@ -164,8 +185,10 @@ class Engine:
             self.shutdown()
 
     def shutdown(self) -> None:
-        """Libère proprement les ressources Pygame."""
+        """Arrête les systèmes puis libère proprement les ressources Pygame."""
         self.running = False
+        self.systems.shutdown()
+        self.events.clear()
         if pygame.get_init():
             pygame.quit()
         self.screen = None
