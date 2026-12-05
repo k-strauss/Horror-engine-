@@ -6,7 +6,8 @@ import imgui
 import pygame
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
-from engine.geometry import MeshComponent, create_cube
+from engine.geometry import MeshComponent
+from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
 from engine.scene import GameObject, SceneSerializer, SceneSystem
 from .editor_state import EditorState
@@ -97,17 +98,38 @@ class EditorUISystem(EngineSystem):
             draw_object(root)
 
         imgui.separator()
-        if imgui.button("+ Cube"):
+        imgui.text("CRÉER UN OBJET")
+
+        def create(kind: str) -> None:
             self._new_object_index += 1
-            obj = GameObject(
-                f"Cube {self._new_object_index}",
-                transform=Transform(position=Vector3(self._new_object_index * 1.5, 0, 0)),
-            )
-            obj.add_component(MeshComponent(create_cube()))
+            obj = create_editor_object(kind, self._new_object_index)
             scene.add_object(obj)
             self.state.select(obj)
+
+        if imgui.button("+ Cube"):
+            create("cube")
         imgui.same_line()
-        if imgui.button("Supprimer") and self.state.selected is not None:
+        if imgui.button("+ Sphère"):
+            create("sphere")
+        if imgui.button("+ Cylindre"):
+            create("cylinder")
+        imgui.same_line()
+        if imgui.button("+ Sol"):
+            create("floor")
+        if imgui.button("+ Mur"):
+            create("wall")
+        imgui.same_line()
+        if imgui.button("+ Porte"):
+            create("door")
+        if imgui.button("+ Lumière"):
+            create("light")
+        imgui.same_line()
+        if imgui.button("+ Caméra"):
+            create("camera")
+        if imgui.button("+ Monstre"):
+            create("monster")
+
+        if imgui.button("Supprimer l'objet sélectionné") and self.state.selected is not None:
             scene.remove_object(self.state.selected, recursive=True)
             self.state.select(None)
 
