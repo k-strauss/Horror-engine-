@@ -33,6 +33,15 @@ class SystemManagerTests(unittest.TestCase):
             "stop:second", "stop:first",
         ])
 
+    def test_event_and_render_are_dispatched(self):
+        log = []
+        manager = SystemManager()
+        manager.register(RecordingSystem("render-test", 0, log))
+        manager.initialize(object())
+        manager.dispatch_event("click")
+        manager.render()
+        self.assertEqual(log, ["init:render-test", "event:render-test", "render:render-test"])
+
     def test_duplicate_names_are_rejected(self):
         manager = SystemManager()
         manager.register(RecordingSystem("same", 0, []))
@@ -45,6 +54,19 @@ class SystemManagerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             manager.register(RecordingSystem("late", 0, []))
         manager.shutdown()
+
+    def test_cannot_register_during_initialization(self):
+        manager = SystemManager()
+
+        class RegisteringSystem(RecordingSystem):
+            def initialize(self, engine):
+                super().initialize(engine)
+                manager.register(RecordingSystem("late", 10, []))
+
+        manager.register(RegisteringSystem("registering", 0, []))
+        with self.assertRaises(RuntimeError):
+            manager.initialize(object())
+        self.assertFalse(manager.started)
 
     def test_failed_initialization_rolls_back_previous_systems(self):
         log = []
