@@ -96,5 +96,5 @@ class SceneTests(unittest.TestCase):
         self.assertTrue(restored.scale.almost_equal(original.scale))
         self.assertTrue(restored.rotation.rotate_vector(Vector3.FORWARD).almost_equal(original.rotation.rotate_vector(Vector3.FORWARD)))
 
-if __ True:
-    pass
+if __name__ == "__main__":
+    unittest.main()
