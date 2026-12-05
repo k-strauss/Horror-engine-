@@ -190,27 +190,68 @@ class MeshRenderer:
         glDrawArrays(GL_LINES, 0, self._grid_vertex_count)
         glBindVertexArray(0)
 
-    def draw_gizmo(self, position: Vector3, view: Matrix4, projection: Matrix4, size: float = 1.25) -> None:
-        """Dessine les trois axes du gizmo à l'emplacement de l'objet sélectionné."""
+    def draw_gizmo(
+        self,
+        position: Vector3,
+        view: Matrix4,
+        projection: Matrix4,
+        size: float = 1.25,
+        *,
+        mode: str = "Déplacer",
+        axes: tuple[Vector3, Vector3, Vector3] | None = None,
+    ) -> None:
+        """Dessine un gizmo visuellement distinct selon le mode actif."""
         if not self.initialized:
             return
+        if mode not in ("Déplacer", "Tourner", "Échelle"):
+            raise ValueError("Mode de gizmo inconnu.")
+        if size <= 0:
+            raise ValueError("La taille du gizmo doit être positive.")
+        directions = axes or (Vector3.RIGHT, Vector3.UP, Vector3(0, 0, 1))
+        colors = (
+            (1.0, 0.18, 0.16),
+            (0.25, 1.0, 0.30),
+            (0.22, 0.48, 1.0),
+        )
         glUseProgram(self.program)
         self._set_matrix("u_model", Matrix4.identity())
         self._set_matrix("u_view", view)
         self._set_matrix("u_projection", projection)
-        axes = (
-            (Vector3.RIGHT, (1.0, 0.18, 0.16)),
-            (Vector3.UP, (0.25, 1.0, 0.30)),
-            (Vector3(0, 0, 1), (0.22, 0.48, 1.0)),
-        )
         glBindVertexArray(self._gizmo_vao)
-        for axis, color in axes:
-            end = position + axis * size
-            vertices = array("f", (*position.to_tuple(), *end.to_tuple()))
+        for axis, color in zip(directions, colors):
+            direction = axis.normalized()
+            if direction.length() <= 1e-8:
+                continue
+            end = position + direction * size
+            vertices = array("f")
+            if mode == "Tourner":
+                reference = Vector3.UP if abs(direction.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+                tangent = direction.cross(reference).normalized()
+                bitangent = direction.cross(tangent).normalized()
+                segments = 48
+                for index in range(segments):
+                    a = (2.0 * math.pi * index) / segments
+                    b = (2.0 * math.pi * (index + 1)) / segments
+                    p1 = position + (tangent * math.cos(a) + bitangent * math.sin(a)) * size
+                    p2 = position + (tangent * math.cos(b) + bitangent * math.sin(b)) * size
+                    vertices.extend((*p1.to_tuple(), *p2.to_tuple()))
+            else:
+                vertices.extend((*position.to_tuple(), *end.to_tuple()))
+                if mode == "Déplacer":
+                    reference = Vector3.UP if abs(direction.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+                    side = direction.cross(reference).normalized() * (size * 0.10)
+                    back = end - direction * (size * 0.22)
+                    vertices.extend((*end.to_tuple(), *(back + side).to_tuple()))
+                    vertices.extend((*end.to_tuple(), *(back - side).to_tuple()))
+                else:
+                    reference = Vector3.UP if abs(direction.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+                    side = direction.cross(reference).normalized() * (size * 0.10)
+                    vertices.extend(*( (*point.to_tuple(), *(point + side).to_tuple()) for point in (end,) ))
+                    vertices.extend(*( (*point.to_tuple(), *(point + direction.cross(side.normalized()).normalized() * (size * 0.10)).to_tuple()) for point in (end,) ))
             glBindBuffer(GL_ARRAY_BUFFER, self._gizmo_vbo)
             glBufferData(GL_ARRAY_BUFFER, vertices, GL_DYNAMIC_DRAW)
             glUniform3f(self._uniforms["u_color"], *color)
-            glDrawArrays(GL_LINES, 0, 2)
+            glDrawArrays(GL_LINES, 0, len(vertices) // 3)
         glBindVertexArray(0)
 
     def draw(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4,
