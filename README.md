@@ -4,7 +4,7 @@
 
 ## Vision
 
-Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, tester et exporter leurs propres jeux d'horreur. Le projet est développé progressivement en Python, Pygame et PyOpenGL.
+Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, tester et exporter leurs propres jeux d'horreur. Le projet est développé progressivement en Python, Pygame, PyOpenGL et Dear ImGui.
 
 ## État du développement
 
@@ -16,6 +16,7 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 4 : GameObjects, composants, scènes, hiérarchie parent/enfant et matrices monde.
 - [x] Étape 5 : maillages triangulés, bornes 3D, normales, UV, cube, plan, sphère UV et MeshComponent.
 - [x] Étape 6 : viewport OpenGL 3.3, shaders, buffers GPU, grille 3D, caméra orbitale et navigation.
+- [x] Étape 7 : interface Dear ImGui, hiérarchie, inspecteur, création/suppression d'objets, sélection par clic, surbrillance et axes de gizmo.
 
 ### Conversations suivantes
 
@@ -35,15 +36,19 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Le moteur ouvre un viewport OpenGL 3.3 avec une scène de démonstration (sol, cube et sphère). La hiérarchie, l'inspecteur et les gizmos seront ajoutés dans les étapes suivantes.
+Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à gauche, Inspecteur à droite et outils de transformation en bas.
 
-## Naviguer dans le viewport
+## Utiliser l'éditeur
 
-- **Bouton central + déplacement souris** : orbiter autour de la scène.
-- **Molette** : zoom avant/arrière.
-- **W / A / S / D** : déplacer la cible de la caméra.
-- **E / Q** : monter/descendre.
+- **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie.
+- **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
+- **Panneau Hiérarchie** : créer un cube ou supprimer l'objet sélectionné.
+- **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation et échelle.
+- **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ.
+- **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
+
+La sélection 3D utilise les boîtes englobantes des maillages. Le gizmo affiche les trois axes colorés. Les manipulations directes par glisser-déposer des poignées et la sélection triangle par triangle restent à développer.
 
 ## Utiliser les primitives 3D
 
@@ -52,32 +57,15 @@ from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_
 from engine.scene import GameObject, Scene
 
 scene = Scene("Laboratoire abandonné")
-room_floor = GameObject("Sol")
-room_floor.add_component(MeshComponent(create_plane(size=12)))
+floor = GameObject("Sol")
+floor.add_component(MeshComponent(create_plane(size=12)))
 crate = GameObject("Caisse")
 crate.add_component(MeshComponent(create_cube(size=1.5)))
-light_marker = GameObject("Repère sphérique")
-light_marker.add_component(MeshComponent(create_uv_sphere(radius=0.25)))
-scene.add_object(room_floor)
+marker = GameObject("Repère sphérique")
+marker.add_component(MeshComponent(create_uv_sphere(radius=0.25)))
+scene.add_object(floor)
 scene.add_object(crate)
-scene.add_object(light_marker)
-```
-
-Les maillages sont actuellement conservés côté CPU. Le viewport et le transfert vers les buffers OpenGL seront ajoutés ensuite.
-
-## Utiliser le système de scènes
-
-```python
-from engine.math import Transform, Vector3
-from engine.scene import GameObject, Scene, SceneSystem
-
-scene = Scene("Laboratoire abandonné")
-room = GameObject("Salle")
-door = GameObject("Porte", Transform(position=Vector3(0, 0, -3)))
-room.add_child(door)
-scene.add_object(room)
-
-engine.register_system(SceneSystem(scene))
+scene.add_object(marker)
 ```
 
 ## Tests
@@ -87,7 +75,7 @@ python -m compileall -q engine tests main.py
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions exécute automatiquement ces vérifications sur les push et pull requests vers `main`.
+GitHub Actions exécute automatiquement ces vérifications sur les push et pull requests vers main.
 
 ## Documentation
 
@@ -98,6 +86,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 4 — Objets et scènes](docs/ETAPE_04_OBJETS_SCENES.md)
 - [Étape 5 — Géométrie 3D](docs/ETAPE_05_GEOMETRIE_3D.md)
 - [Étape 6 — Viewport et caméra](docs/ETAPE_06_VIEWPORT_CAMERA.md)
+- [Étape 7 — Interface de l'éditeur](docs/ETAPE_07_INTERFACE_EDITEUR.md)
 
 ## Structure actuelle
 
@@ -127,4 +116,4 @@ HORROR-ENGINE/
 
 ## Licence
 
-Aucune licence open source n'est encore définie. Ne pas redistribuer le code avant clarification de la licence du projet.
+Aucune licence open source n'est encore définie. Ne pas redistribuer le code avant clarification de la licence.
