@@ -1,35 +1,29 @@
-"""Système de viewport : caméra d'édition et rendu de la scène active."""
-
+"""Viewport 3D : caméra, sélection spatiale et rendu de la scène."""
 from __future__ import annotations
-
 import pygame
 from OpenGL.GL import GL_DEPTH_TEST, glEnable
-
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
-from engine.math import Vector3
+from engine.math import Vector3, Vector4
 from engine.renderer import MeshRenderer
 from engine.scene import SceneSystem
 from .camera import EditorCamera
-
+from .editor_state import EditorState
+from .picking import ray_aabb_distance
 
 class ViewportSystem(EngineSystem):
-    """Affiche la scène active et pilote la caméra de l'éditeur."""
-
+    """Affiche la scène et pilote caméra, picking et outils clavier."""
     name = "viewport"
     priority = 200
 
-    def __init__(
-        self,
-        scene_system: SceneSystem,
-        camera: EditorCamera | None = None,
-        renderer: MeshRenderer | None = None,
-    ) -> None:
+    def __init__(self, scene_system: SceneSystem, camera: EditorCamera | None = None,
+                 renderer: MeshRenderer | None = None, state: EditorState | None = None) -> None:
         if not isinstance(scene_system, SceneSystem):
             raise TypeError("ViewportSystem attend un SceneSystem.")
         self.scene_system = scene_system
         self.camera = camera or EditorCamera()
         self.renderer = renderer or MeshRenderer()
+        self.state = state or EditorState(scene_system)
         self.engine = None
         self._orbiting = False
 
@@ -38,9 +32,49 @@ class ViewportSystem(EngineSystem):
         glEnable(GL_DEPTH_TEST)
         self.renderer.initialize()
 
+    def _pick(self, mouse_x: int, mouse_y: int) -> None:
+        width, height = self.engine.window_size
+        # Les panneaux latéraux et la barre inférieure ne font pas partie du viewport.
+        if mouse_x < 260 or mouse_x > width - 310 or mouse_y > height - 90:
+            return
+        ndc_x = (2.0 * mouse_x / width) - 1.0
+        ndc_y = 1.0 - (2.0 * mouse_y / height)
+        view_projection = self.camera.projection_matrix(width, height) @ self.camera.view_matrix()
+        inverse = view_projection.inverse()
+        far_clip = inverse.transform_vector4(Vector4(ndc_x, ndc_y, 1.0, 1.0))
+        if abs(far_clip.w) <= 1e-12:
+            return
+        far_point = Vector3(far_clip.x / far_clip.w, far_clip.y / far_clip.w, far_clip.z / far_clip.w)
+        origin = self.camera.position
+        direction = (far_point - origin).normalized()
+        nearest = None
+        nearest_distance = float("inf")
+        for obj in self.scene_system.active_scene.iter_objects():
+            if not obj.active:
+                continue
+            component = obj.get_component(MeshComponent)
+            if component is None or not component.enabled:
+                continue
+            bounds = component.mesh.bounds
+            world = obj.world_matrix()
+            corners = [
+                world.transform_point(Vector3(x, y, z))
+                for x in (bounds.minimum.x, bounds.maximum.x)
+                for y in (bounds.minimum.y, bounds.maximum.y)
+                for z in (bounds.minimum.z, bounds.maximum.z)
+            ]
+            minimum = Vector3(*(min(p.to_tuple()[i] for p in corners) for i in range(3)))
+            maximum = Vector3(*(max(p.to_tuple()[i] for p in corners) for i in range(3)))
+            distance = ray_aabb_distance(origin, direction, minimum, maximum)
+            if distance is not None and distance < nearest_distance:
+                nearest, nearest_distance = obj, distance
+        self.state.select(nearest)
+
     def handle_event(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN:
-            if event.button == 2:
+            if event.button == 1 and self.engine:
+                self._pick(*event.pos)
+            elif event.button == 2:
                 self._orbiting = True
             elif event.button == 4:
                 self.camera.zoom(1.0)
@@ -53,9 +87,40 @@ class ViewportSystem(EngineSystem):
             self.camera.orbit(delta_x, delta_y)
         elif event.type == pygame.MOUSEWHEEL:
             self.camera.zoom(float(event.y))
+        elif event.type == pygame.KEYDOWN:
+            self._handle_editor_key(event.key)
+
+    def _handle_editor_key(self, key: int) -> None:
+        if self.state.selected is None:
+            return
+        modes = {pygame.K_w: "Déplacer", pygame.K_e: "Tourner", pygame.K_r: "Échelle"}
+        if key in modes:
+            self.state.set_mode(modes[key])
+        elif key == pygame.K_x:
+            self.state.set_axis("X")
+        elif key == pygame.K_y:
+            self.state.set_axis("Y")
+        elif key == pygame.K_z:
+            self.state.set_axis("Z")
+        elif key == pygame.K_t:
+            self.state.set_axis("XYZ")
+        elif key in (pygame.K_LEFT, pygame.K_RIGHT):
+            self.state.set_axis("X")
+            self.state.nudge(1 if key == pygame.K_RIGHT else -1)
+        elif key in (pygame.K_UP, pygame.K_DOWN):
+            self.state.set_axis("Z")
+            self.state.nudge(1 if key == pygame.K_UP else -1)
+        elif key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+            self.state.set_axis("Y")
+            self.state.nudge(1 if key == pygame.K_PAGEUP else -1)
+        elif key == pygame.K_DELETE:
+            self.scene_system.active_scene.remove_object(self.state.selected, recursive=True)
+            self.state.select(None)
 
     def update(self, delta_time: float) -> None:
         if not self.engine:
+            return
+        if self.state.selected is not None:
             return
         keys = pygame.key.get_pressed()
         horizontal = float(keys[pygame.K_d]) - float(keys[pygame.K_a])
@@ -78,17 +143,18 @@ class ViewportSystem(EngineSystem):
                 return
             component = game_object.get_component(MeshComponent)
             if component is not None and component.enabled:
-                self.renderer.draw(
-                    component.mesh, game_object.world_matrix(), view, projection
-                )
+                selected = game_object is self.state.selected
+                color = (1.0, 0.62, 0.12) if selected else (0.72, 0.76, 0.82)
+                self.renderer.draw(component.mesh, game_object.world_matrix(), view, projection, color)
             for child in tuple(game_object.children):
                 draw_branch(child)
 
         for root in self.scene_system.active_scene.root_objects:
             draw_branch(root)
+        if self.state.selected is not None:
+            self.renderer.draw_gizmo(self.state.selected.world_position, view, projection)
 
     def shutdown(self) -> None:
-        # Les ressources OpenGL doivent être supprimées avant la destruction du contexte.
         if self.engine and self.engine.initialized:
             self.renderer.shutdown()
         self.engine = None
