@@ -18,6 +18,11 @@ class EditorState:
         self.selection = SelectionManager(scene_system)
         self.mode = "Déplacer"
         self.axis = "XYZ"
+        self.coordinate_space = "Monde"
+        self.snap_enabled = False
+        self.snap_translate = 0.25
+        self.snap_rotate_degrees = 15.0
+        self.snap_scale = 0.1
 
     @property
     def selected(self) -> GameObject | None:
@@ -59,6 +64,14 @@ class EditorState:
         if axis not in ("X", "Y", "Z", "XYZ"):
             raise ValueError("L'axe doit être X, Y, Z ou XYZ.")
         self.axis = axis
+
+    def set_coordinate_space(self, coordinate_space: str) -> None:
+        if coordinate_space not in ("Local", "Monde"):
+            raise ValueError("Le repère doit être Local ou Monde.")
+        self.coordinate_space = coordinate_space
+
+    def set_snap_enabled(self, enabled: bool) -> None:
+        self.snap_enabled = bool(enabled)
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
         """Ajuste l'objet principal ; les autres restent sélectionnés."""
