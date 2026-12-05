@@ -33,10 +33,9 @@ class EngineConfig:
         if not isinstance(self.target_fps, int) or isinstance(self.target_fps, bool) or self.target_fps <= 0:
             raise ValueError("target_fps doit être un entier supérieur à zéro.")
         if (
-            not isinstance(self.opengl_major, int)
-            or not isinstance(self.opengl_minor, int)
-            or self.opengl_major < 3
-            or self.opengl_minor < 0
+            not isinstance(self.opengl_major, int) or isinstance(self.opengl_major, bool)
+            or not isinstance(self.opengl_minor, int) or isinstance(self.opengl_minor, bool)
+            or self.opengl_major < 3 or not 0 <= self.opengl_minor <= 9
         ):
             raise ValueError("La version OpenGL demandée est invalide (3.0 minimum).")
         if not isinstance(self.background_color, (tuple, list)) or len(self.background_color) != 4:
