@@ -97,7 +97,7 @@ class ViewportSystem(EngineSystem):
             "Y": Vector3.UP,
             "Z": Vector3(0, 0, 1),
         }
-        if self.state.coordinate_space == "Monde":
+        if self.state.coordinate_space == "Monde" and self.state.mode != "Échelle":
             return basis
         world = obj.world_matrix()
         return {
@@ -108,6 +108,9 @@ class ViewportSystem(EngineSystem):
     def _begin_gizmo_drag(self, mouse: tuple[int, int]) -> bool:
         obj = self.state.selected
         if obj is None or self.engine is None:
+            return False
+        width, height = self.engine.window_size
+        if mouse[0] < 260 or mouse[0] > width - 310 or mouse[1] > height - 90:
             return False
         center = self._project_to_screen(obj.world_position)
         if center is None:
@@ -160,7 +163,7 @@ class ViewportSystem(EngineSystem):
             delta = Quaternion.from_axis_angle(local_axis, angle)
             obj.transform.rotation = (delta * self._drag_start_rotation).normalized()
         elif self._drag_mode == "Échelle":
-            factor = GizmoMath.scale_factor(amount)
+            factor = GizmoMath.scale_factor(amount, sensitivity=0.5)
             if self.state.snap_enabled:
                 factor = max(0.01, 1.0 + GizmoMath.snapped(factor - 1.0, self.state.snap_scale, True))
             values = [
