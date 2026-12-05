@@ -10,9 +10,10 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 
 ### Conversation 1 — Noyau et éditeur 3D
 
-- [x] Étape 1 : initialisation Pygame/OpenGL, fenêtre, boucle principale, événements système et arrêt propre.
-- [x] Étape 2 : bus d'événements, interface commune des systèmes, gestionnaire de cycle de vie, orchestration des mises à jour et du rendu, tests unitaires et CI.
-- [ ] Étapes suivantes : mathématiques 3D, objets, viewport, caméra éditeur, hiérarchie, inspecteur, transformations, scènes et sauvegardes.
+- [x] Étape 1 : initialisation Pygame/OpenGL, fenêtre, boucle principale et arrêt propre.
+- [x] Étape 2 : bus d'événements, interface commune des systèmes, gestionnaire de cycle de vie, orchestration, tests unitaires et CI.
+- [x] Étape 3 : bibliothèque mathématique 2D/3D, vecteurs, matrices 4×4, projections, caméra, quaternions et transformations.
+- [ ] Étapes suivantes : objets, scènes, viewport 3D, caméra éditeur, hiérarchie, inspecteur, gizmos et sauvegardes.
 
 ### Conversations suivantes
 
@@ -48,6 +49,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 1 — Initialisation du moteur](docs/ETAPE_01_INITIALISATION.md)
 - [Audit technique de l'étape 1](docs/AUDIT_ETAPE_01.md)
 - [Étape 2 — Gestion centrale des systèmes](docs/ETAPE_02_GESTION_CENTRALE.md)
+- [Étape 3 — Mathématiques 3D](docs/ETAPE_03_MATHEMATIQUES_3D.md)
 
 ## Structure actuelle
 
@@ -57,14 +59,18 @@ HORROR-ENGINE/
 ├── docs/
 │   ├── AUDIT_ETAPE_01.md
 │   ├── ETAPE_01_INITIALISATION.md
-│   └── ETAPE_02_GESTION_CENTRALE.md
+│   ├── ETAPE_02_GESTION_CENTRALE.md
+│   └── ETAPE_03_MATHEMATIQUES_3D.md
 ├── engine/
-│   └── core/
-│       ├── config.py
-│       ├── engine.py
-│       ├── events.py
-│       ├── system.py
-│       └── system_manager.py
+│   ├── core/
+│   └── math/
+│       ├── math_utils.py
+│       ├── matrix4.py
+│       ├── quaternion.py
+│       ├── transform.py
+│       ├── vector2.py
+│       ├── vector3.py
+│       └── vector4.py
 ├── tests/
 ├── main.py
 ├── requirements.txt
