@@ -4,7 +4,7 @@ import pygame
 from OpenGL.GL import GL_DEPTH_TEST, glEnable
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
-from engine.math import Vector3, Vector4
+from engine.math import Quaternion, Vector3, Vector4
 from engine.renderer import MeshRenderer
 from engine.scene import SceneSystem
 from .camera import EditorCamera
@@ -26,6 +26,12 @@ class ViewportSystem(EngineSystem):
         self.state = state or EditorState(scene_system)
         self.engine = None
         self._orbiting = False
+        self._drag_axis: Vector3 | None = None
+        self._drag_screen_vector = (0.0, 0.0)
+        self._drag_start_mouse = (0, 0)
+        self._drag_start_position = Vector3.ZERO
+        self._drag_start_scale = Vector3.ONE
+        self._drag_start_rotation = Quaternion()
 
     def initialize(self, engine) -> None:
         self.engine = engine
@@ -70,21 +76,92 @@ class ViewportSystem(EngineSystem):
                 nearest, nearest_distance = obj, distance
         self.state.select(nearest)
 
+    def _project_to_screen(self, point: Vector3) -> tuple[float, float] | None:
+        width, height = self.engine.window_size
+        vp = self.camera.projection_matrix(max(1, width), max(1, height)) @ self.camera.view_matrix()
+        clip = vp.transform_vector4(Vector4(point.x, point.y, point.z, 1.0))
+        if clip.w <= 1e-8:
+            return None
+        ndc_x, ndc_y = clip.x / clip.w, clip.y / clip.w
+        return ((ndc_x + 1.0) * 0.5 * width, (1.0 - ndc_y) * 0.5 * height)
+
+    def _begin_gizmo_drag(self, mouse: tuple[int, int]) -> bool:
+        obj = self.state.selected
+        if obj is None or self.engine is None:
+            return False
+        center = self._project_to_screen(obj.world_position)
+        if center is None:
+            return False
+        candidates = (Vector3.RIGHT, Vector3.UP, Vector3(0, 0, 1))
+        best = None
+        best_distance = 13.0
+        for axis in candidates:
+            endpoint = self._project_to_screen(obj.world_position + axis * 1.25)
+            if endpoint is None:
+                continue
+            vx, vy = endpoint[0] - center[0], endpoint[1] - center[1]
+            length_squared = vx * vx + vy * vy
+            if length_squared <= 1e-6:
+                continue
+            t = max(0.0, min(1.0, ((mouse[0] - center[0]) * vx + (mouse[1] - center[1]) * vy) / length_squared))
+            closest_x, closest_y = center[0] + t * vx, center[1] + t * vy
+            distance = ((mouse[0] - closest_x) ** 2 + (mouse[1] - closest_y) ** 2) ** 0.5
+            if distance < best_distance:
+                best_distance, best = distance, (axis, (vx, vy))
+        if best is None:
+            return False
+        self._drag_axis, self._drag_screen_vector = best
+        self._drag_start_mouse = mouse
+        self._drag_start_position = obj.transform.position
+        self._drag_start_scale = obj.transform.scale
+        self._drag_start_rotation = obj.transform.rotation
+        return True
+
+    def _update_gizmo_drag(self, mouse: tuple[int, int]) -> None:
+        obj, axis = self.state.selected, self._drag_axis
+        if obj is None or axis is None:
+            return
+        vx, vy = self._drag_screen_vector
+        length_squared = vx * vx + vy * vy
+        dx = mouse[0] - self._drag_start_mouse[0]
+        dy = mouse[1] - self._drag_start_mouse[1]
+        amount = ((dx * vx + dy * vy) / length_squared) * 1.25
+        local_axis = axis
+        if obj.parent is not None:
+            local_axis = obj.parent.world_matrix().inverse().transform_direction(axis).normalized()
+        if self.state.mode == "Déplacer":
+            obj.transform.position = self._drag_start_position + local_axis * amount
+        elif self.state.mode == "Tourner":
+            delta = Quaternion.from_axis_angle(local_axis, amount)
+            obj.transform.rotation = (delta * self._drag_start_rotation).normalized()
+        elif self.state.mode == "Échelle":
+            values = [self._drag_start_scale.x, self._drag_start_scale.y, self._drag_start_scale.z]
+            index = 0 if axis.x else (1 if axis.y else 2)
+            values[index] = max(0.01, values[index] + amount)
+            obj.transform.scale = Vector3(*values)
+
     def handle_event(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1 and self.engine:
-                self._pick(*event.pos)
+                if not self._begin_gizmo_drag(event.pos):
+                    self._pick(*event.pos)
             elif event.button == 2:
                 self._orbiting = True
             elif event.button == 4:
                 self.camera.zoom(1.0)
             elif event.button == 5:
                 self.camera.zoom(-1.0)
-        elif event.type == pygame.MOUSEBUTTONUP and event.button == 2:
-            self._orbiting = False
-        elif event.type == pygame.MOUSEMOTION and self._orbiting:
-            delta_x, delta_y = getattr(event, "rel", (0, 0))
-            self.camera.orbit(delta_x, delta_y)
+        elif event.type == pygame.MOUSEBUTTONUP:
+            if event.button == 1:
+                self._drag_axis = None
+            elif event.button == 2:
+                self._orbiting = False
+        elif event.type == pygame.MOUSEMOTION:
+            if self._orbiting:
+                delta_x, delta_y = getattr(event, "rel", (0, 0))
+                self.camera.orbit(delta_x, delta_y)
+            elif self._drag_axis is not None:
+                self._update_gizmo_drag(event.pos)
         elif event.type == pygame.MOUSEWHEEL:
             self.camera.zoom(float(event.y))
         elif event.type == pygame.KEYDOWN:
