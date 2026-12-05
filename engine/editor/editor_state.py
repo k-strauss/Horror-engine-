@@ -1,24 +1,54 @@
 """État partagé de sélection et outils de transformation de l'éditeur."""
 from __future__ import annotations
+
 from engine.math import Quaternion, Vector3
 from engine.scene import GameObject, SceneSystem
+from .selection_manager import SelectionManager
+
 
 class EditorState:
-    """Centralise l'objet sélectionné et le mode de gizmo."""
+    """Centralise la sélection multiple et le mode de gizmo."""
+
     MODES = ("Déplacer", "Tourner", "Échelle")
 
     def __init__(self, scene_system: SceneSystem) -> None:
         if not isinstance(scene_system, SceneSystem):
             raise TypeError("EditorState attend un SceneSystem.")
         self.scene_system = scene_system
-        self.selected: GameObject | None = None
+        self.selection = SelectionManager(scene_system)
         self.mode = "Déplacer"
         self.axis = "XYZ"
 
-    def select(self, game_object: GameObject | None) -> None:
-        if game_object is not None and self.scene_system.active_scene.find_by_id(game_object.id) is not game_object:
-            raise ValueError("L'objet sélectionné doit appartenir à la scène active.")
-        self.selected = game_object
+    @property
+    def selected(self) -> GameObject | None:
+        """Compatibilité : renvoie l'objet principal de la sélection."""
+        return self.selection.primary
+
+    @selected.setter
+    def selected(self, game_object: GameObject | None) -> None:
+        self.selection.select(game_object)
+
+    @property
+    def selected_objects(self) -> tuple[GameObject, ...]:
+        return self.selection.objects
+
+    def is_selected(self, game_object: GameObject) -> bool:
+        return self.selection.is_selected(game_object)
+
+    def is_selected_or_child(self, game_object: GameObject) -> bool:
+        return self.selection.contains_selected_ancestor(game_object)
+
+    def select(
+        self,
+        game_object: GameObject | None,
+        *,
+        additive: bool = False,
+        toggle: bool = False,
+    ) -> None:
+        self.selection.select(game_object, additive=additive, toggle=toggle)
+
+    def clear_selection(self) -> None:
+        self.selection.clear()
 
     def set_mode(self, mode: str) -> None:
         if mode not in self.MODES:
@@ -31,11 +61,12 @@ class EditorState:
         self.axis = axis
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
-        """Déplace ou ajuste l'échelle de l'objet sur l'axe choisi."""
-        if self.selected is None:
+        """Ajuste l'objet principal ; les autres restent sélectionnés."""
+        obj = self.selected
+        if obj is None:
             return False
         delta = float(amount) * (1 if direction >= 0 else -1)
-        transform = self.selected.transform
+        transform = obj.transform
         if self.mode == "Déplacer":
             values = [transform.position.x, transform.position.y, transform.position.z]
             for index, axis in enumerate(("X", "Y", "Z")):
@@ -62,5 +93,4 @@ class EditorState:
         return True
 
     def validate_selection(self) -> None:
-        if self.selected is not None and self.scene_system.active_scene.find_by_id(self.selected.id) is not self.selected:
-            self.selected = None
+        self.selection.validate()
