@@ -1,6 +1,7 @@
 """Transformation locale d'un objet 3D."""
 from __future__ import annotations
 from dataclasses import dataclass, field
+import math
 from .matrix4 import Matrix4
 from .quaternion import Quaternion
 from .vector3 import Vector3
@@ -24,3 +25,38 @@ class Transform:
 
     def transform_point(self, point: Vector3) -> Vector3:
         return self.matrix().transform_point(point)
+
+    @classmethod
+    def from_matrix(cls, matrix: Matrix4) -> "Transform":
+        """Décompose une matrice TRS sans cisaillement en position/rotation/échelle."""
+        rows=matrix.rows
+        if any(abs(rows[3][i] - expected) > 1e-6 for i,expected in enumerate((0.,0.,0.,1.))):
+            raise ValueError("La matrice ne représente pas une transformation affine.")
+        columns=[Vector3(rows[0][i],rows[1][i],rows[2][i]) for i in range(3)]
+        sx,sy,sz=(column.length() for column in columns)
+        if min(sx,sy,sz) <= 1e-12:
+            raise ValueError("Impossible de décomposer une échelle nulle.")
+        if columns[0].dot(columns[1].cross(columns[2])) < 0:
+            sx=-sx
+        r00,r10,r20=rows[0][0]/sx,rows[1][0]/sx,rows[2][0]/sx
+        r01,r11,r21=rows[0][1]/sy,rows[1][1]/sy,rows[2][1]/sy
+        r02,r12,r22=rows[0][2]/sz,rows[1][2]/sz,rows[2][2]/sz
+        axes=((r00,r10,r20),(r01,r11,r21),(r02,r12,r22))
+        for i in range(3):
+            for j in range(i+1,3):
+                if abs(sum(axes[i][k]*axes[j][k] for k in range(3))) > 1e-5:
+                    raise ValueError("La matrice contient un cisaillement non représentable en TRS.")
+        trace=r00+r11+r22
+        if trace>0:
+            s=math.sqrt(trace+1.0)*2
+            q=Quaternion((r21-r12)/s,(r02-r20)/s,(r10-r01)/s,0.25*s)
+        elif r00>r11 and r00>r22:
+            s=math.sqrt(1+r00-r11-r22)*2
+            q=Quaternion(0.25*s,(r01+r10)/s,(r02+r20)/s,(r21-r12)/s)
+        elif r11>r22:
+            s=math.sqrt(1+r11-r00-r22)*2
+            q=Quaternion((r01+r10)/s,0.25*s,(r12+r21)/s,(r02-r20)/s)
+        else:
+            s=math.sqrt(1+r22-r00-r11)*2
+            q=Quaternion((r02+r20)/s,(r12+r21)/s,0.25*s,(r10-r01)/s)
+        return cls(Vector3(rows[0][3],rows[1][3],rows[2][3]),q.normalized(),Vector3(sx,sy,sz))
