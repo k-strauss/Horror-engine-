@@ -17,6 +17,7 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 5 : maillages triangulés, bornes 3D, normales, UV, cube, plan, sphère UV et MeshComponent.
 - [x] Étape 6 : viewport OpenGL 3.3, shaders, buffers GPU, grille 3D, caméra orbitale et navigation.
 - [x] Étape 7 : interface Dear ImGui, hiérarchie, inspecteur, création/suppression d'objets, sélection par clic, surbrillance et axes de gizmo.
+- [x] Étape 8 : sauvegarde/chargement JSON des scènes, hiérarchie, transformations, maillages et contrôles de validation.
 
 ### Conversations suivantes
 
@@ -36,19 +37,31 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à gauche, Inspecteur à droite et outils de transformation en bas.
+Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à gauche (avec commandes de fichiers de scène), Inspecteur à droite et outils de transformation en bas.
 
 ## Utiliser l'éditeur
 
 - **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie.
 - **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
-- **Panneau Hiérarchie** : créer un cube ou supprimer l'objet sélectionné.
+- **Panneau Hiérarchie** : créer un cube, supprimer l'objet sélectionné, sauvegarder ou charger une scène JSON.
 - **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation et échelle.
 - **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ.
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
 La sélection 3D utilise les boîtes englobantes des maillages. Le gizmo affiche les trois axes colorés. Les axes du gizmo sont manipulables par glisser-déposer pour déplacer, tourner ou redimensionner l'objet. La sélection triangle par triangle reste à développer.
+
+## Sauvegarder et charger une scène
+
+Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde conserve les GameObjects, leurs identifiants, les transformations, la hiérarchie et les MeshComponent (géométrie, normales et UV). Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+
+API Python :
+
+```python
+from engine.scene import SceneSerializer
+SceneSerializer.save(scene, "projects/ma_scene.json")
+scene = SceneSerializer.load("projects/ma_scene.json")
+```
 
 ## Utiliser les primitives 3D
 
@@ -87,6 +100,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 5 — Géométrie 3D](docs/ETAPE_05_GEOMETRIE_3D.md)
 - [Étape 6 — Viewport et caméra](docs/ETAPE_06_VIEWPORT_CAMERA.md)
 - [Étape 7 — Interface de l'éditeur](docs/ETAPE_07_INTERFACE_EDITEUR.md)
+- [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md)
 
 ## Structure actuelle
 
