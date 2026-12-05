@@ -1,29 +1,23 @@
-"""Rendu de maillages via OpenGL 3.3 core (VAO/VBO/EBO et shaders)."""
-
+"""Rendu OpenGL 3.3 des maillages et repères du viewport."""
 from __future__ import annotations
-
 from array import array
 from dataclasses import dataclass
 import logging
-
 from OpenGL.GL import (
-    GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_FLOAT, GL_FALSE,
+    GL_ARRAY_BUFFER, GL_DYNAMIC_DRAW, GL_ELEMENT_ARRAY_BUFFER, GL_FLOAT, GL_FALSE,
     GL_LINES, GL_STATIC_DRAW, GL_TRIANGLES, GL_UNSIGNED_INT,
-    glBindBuffer, glBindVertexArray, glBufferData, glDeleteBuffers,
-    glDeleteProgram, glDeleteVertexArrays, glDrawArrays, glDrawElements,
-    glEnableVertexAttribArray, glGenBuffers, glGenVertexArrays,
-    glGetUniformLocation, glUniform3f, glUniformMatrix4fv,
-    glUseProgram, glVertexAttribPointer, glCreateProgram, glCreateShader,
-    glShaderSource, glCompileShader, glGetShaderiv, glGetShaderInfoLog,
-    glAttachShader, glLinkProgram, glGetProgramiv, glGetProgramInfoLog,
-    glDeleteShader, GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_COMPILE_STATUS,
-    GL_LINK_STATUS,
+    glBindBuffer, glBindVertexArray, glBufferData, glDeleteBuffers, glDeleteProgram,
+    glDeleteVertexArrays, glDrawArrays, glDrawElements, glEnableVertexAttribArray,
+    glGenBuffers, glGenVertexArrays, glGetUniformLocation, glUniform3f,
+    glUniformMatrix4fv, glUseProgram, glVertexAttribPointer, glCreateProgram,
+    glCreateShader, glShaderSource, glCompileShader, glGetShaderiv, glGetShaderInfoLog,
+    glAttachShader, glLinkProgram, glGetProgramiv, glGetProgramInfoLog, glDeleteShader,
+    GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_COMPILE_STATUS, GL_LINK_STATUS,
 )
 from engine.geometry import MeshData
 from engine.math import Matrix4, Vector3
 
 LOGGER = logging.getLogger("horror_engine.renderer")
-
 VERTEX_SHADER = """#version 330 core
 layout (location = 0) in vec3 a_position;
 layout (location = 1) in vec3 a_normal;
@@ -37,7 +31,6 @@ void main() {
     gl_Position = u_projection * u_view * world_position;
 }
 """
-
 FRAGMENT_SHADER = """#version 330 core
 in vec3 v_normal;
 uniform vec3 u_color;
@@ -51,7 +44,6 @@ void main() {
 }
 """
 
-
 @dataclass(slots=True)
 class _GpuMesh:
     vao: int
@@ -59,17 +51,14 @@ class _GpuMesh:
     index_buffer: int
     index_count: int
 
-
 class MeshRenderer:
     """Compile les shaders et conserve une copie GPU par objet MeshData."""
-
     def __init__(self) -> None:
         self.program = 0
         self._uniforms: dict[str, int] = {}
         self._meshes: dict[int, tuple[MeshData, _GpuMesh]] = {}
-        self._grid_vao = 0
-        self._grid_vbo = 0
-        self._grid_vertex_count = 0
+        self._grid_vao = self._grid_vbo = self._grid_vertex_count = 0
+        self._gizmo_vao = self._gizmo_vbo = 0
         self.initialized = False
 
     @staticmethod
@@ -102,11 +91,17 @@ class MeshRenderer:
             glDeleteShader(vertex)
             glDeleteShader(fragment)
         self.program = program
-        self._uniforms = {
-            name: glGetUniformLocation(program, name)
-            for name in ("u_model", "u_view", "u_projection", "u_color")
-        }
+        self._uniforms = {name: glGetUniformLocation(program, name)
+                          for name in ("u_model", "u_view", "u_projection", "u_color")}
         self._create_grid()
+        self._gizmo_vao = glGenVertexArrays(1)
+        self._gizmo_vbo = glGenBuffers(1)
+        glBindVertexArray(self._gizmo_vao)
+        glBindBuffer(GL_ARRAY_BUFFER, self._gizmo_vbo)
+        glBufferData(GL_ARRAY_BUFFER, 6 * 3 * 4, None, GL_DYNAMIC_DRAW)
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, None)
+        glBindVertexArray(0)
         self.initialized = True
         LOGGER.info("Renderer de maillages OpenGL initialisé.")
 
@@ -136,20 +131,17 @@ class MeshRenderer:
         return values
 
     def _upload_mesh(self, mesh: MeshData) -> _GpuMesh:
-        vao = glGenVertexArrays(1)
-        vertex_buffer = glGenBuffers(1)
-        index_buffer = glGenBuffers(1)
+        vao, vertex_buffer, index_buffer = glGenVertexArrays(1), glGenBuffers(1), glGenBuffers(1)
         try:
             glBindVertexArray(vao)
             glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer)
             glBufferData(GL_ARRAY_BUFFER, self._vertex_data(mesh), GL_STATIC_DRAW)
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer)
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, array("I", mesh.indices), GL_STATIC_DRAW)
-            stride = 6 * 4
             glEnableVertexAttribArray(0)
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, None)
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 24, None)
             glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, 12)
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 24, 12)
             glBindVertexArray(0)
             return _GpuMesh(vao, vertex_buffer, index_buffer, len(mesh.indices))
         except Exception:
@@ -173,8 +165,7 @@ class MeshRenderer:
             values.extend((float(coordinate), 0.0, float(extent), 0.0, 1.0, 0.0))
             values.extend((-float(extent), 0.0, float(coordinate), 0.0, 1.0, 0.0))
             values.extend((float(extent), 0.0, float(coordinate), 0.0, 1.0, 0.0))
-        self._grid_vao = glGenVertexArrays(1)
-        self._grid_vbo = glGenBuffers(1)
+        self._grid_vao, self._grid_vbo = glGenVertexArrays(1), glGenBuffers(1)
         glBindVertexArray(self._grid_vao)
         glBindBuffer(GL_ARRAY_BUFFER, self._grid_vbo)
         glBufferData(GL_ARRAY_BUFFER, values, GL_STATIC_DRAW)
@@ -197,7 +188,31 @@ class MeshRenderer:
         glDrawArrays(GL_LINES, 0, self._grid_vertex_count)
         glBindVertexArray(0)
 
-    def draw(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4, color: tuple[float, float, float] = (0.72, 0.76, 0.82)) -> None:
+    def draw_gizmo(self, position: Vector3, view: Matrix4, projection: Matrix4, size: float = 1.25) -> None:
+        """Dessine les trois axes du gizmo à l'emplacement de l'objet sélectionné."""
+        if not self.initialized:
+            return
+        glUseProgram(self.program)
+        self._set_matrix("u_model", Matrix4.identity())
+        self._set_matrix("u_view", view)
+        self._set_matrix("u_projection", projection)
+        axes = (
+            (Vector3.RIGHT, (1.0, 0.18, 0.16)),
+            (Vector3.UP, (0.25, 1.0, 0.30)),
+            (Vector3(0, 0, 1), (0.22, 0.48, 1.0)),
+        )
+        glBindVertexArray(self._gizmo_vao)
+        for axis, color in axes:
+            end = position + axis * size
+            vertices = array("f", (*position.to_tuple(), *end.to_tuple()))
+            glBindBuffer(GL_ARRAY_BUFFER, self._gizmo_vbo)
+            glBufferData(GL_ARRAY_BUFFER, vertices, GL_DYNAMIC_DRAW)
+            glUniform3f(self._uniforms["u_color"], *color)
+            glDrawArrays(GL_LINES, 0, 2)
+        glBindVertexArray(0)
+
+    def draw(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4,
+             color: tuple[float, float, float] = (0.72, 0.76, 0.82)) -> None:
         if not self.initialized:
             raise RuntimeError("Le MeshRenderer doit être initialisé avec un contexte OpenGL actif.")
         gpu_mesh = self._get_mesh(mesh)
@@ -217,12 +232,15 @@ class MeshRenderer:
             glDeleteBuffers(2, [gpu.vertex_buffer, gpu.index_buffer])
             glDeleteVertexArrays(1, [gpu.vao])
         self._meshes.clear()
-        if self._grid_vbo:
-            glDeleteBuffers(1, [self._grid_vbo])
-        if self._grid_vao:
-            glDeleteVertexArrays(1, [self._grid_vao])
+        for buffer_id in (self._grid_vbo, self._gizmo_vbo):
+            if buffer_id:
+                glDeleteBuffers(1, [buffer_id])
+        for vao_id in (self._grid_vao, self._gizmo_vao):
+            if vao_id:
+                glDeleteVertexArrays(1, [vao_id])
         if self.program:
             glDeleteProgram(self.program)
         self.program = self._grid_vao = self._grid_vbo = 0
+        self._gizmo_vao = self._gizmo_vbo = 0
         self._grid_vertex_count = 0
         self.initialized = False
