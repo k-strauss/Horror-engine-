@@ -6,7 +6,7 @@ import pygame
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent, create_cube
-from engine.math import Transform, Vector3
+from engine.math import Quaternion, Transform, Vector3
 from engine.scene import GameObject, SceneSystem
 from .editor_state import EditorState
 
@@ -112,10 +112,13 @@ class EditorUISystem(EngineSystem):
         changed, values = imgui.input_float3("Échelle", transform.scale.x, transform.scale.y, transform.scale.z)
         if changed:
             transform.scale = Vector3(*(max(0.01, value) for value in values))
-        imgui.text("Rotation quaternion")
         q = transform.rotation
-        imgui.text(f"x {q.x:.3f}   y {q.y:.3f}")
-        imgui.text(f"z {q.z:.3f}   w {q.w:.3f}")
+        changed, values = imgui.input_float4("Rotation quaternion", q.x, q.y, q.z, q.w)
+        if changed:
+            try:
+                transform.rotation = Quaternion(*values).normalized()
+            except (TypeError, ValueError):
+                LOGGER.warning("Valeur de quaternion ignorée pour %s.", obj.name)
         imgui.separator()
         imgui.text("COMPOSANTS")
         if not obj.components:
