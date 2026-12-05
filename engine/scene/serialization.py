@@ -212,7 +212,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if isinstance(version, bool) or version != _VERSION:
+        if not isinstance(version, int) or isinstance(version, bool) or version != _VERSION:
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
@@ -269,8 +269,11 @@ class SceneSerializer:
         if size > _MAX_FILE_BYTES:
             raise ValueError("Le fichier de scène dépasse la limite de 50 Mio.")
         try:
-            with source.open("r", encoding="utf-8") as file:
-                data = json.load(file)
+            with source.open("rb") as file:
+                raw = file.read(_MAX_FILE_BYTES + 1)
+            if len(raw) > _MAX_FILE_BYTES:
+                raise ValueError("Le fichier de scène dépasse la limite de 50 Mio.")
+            data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise ValueError(f"Fichier de scène JSON invalide : {error}") from error
         return cls.from_dict(data)
