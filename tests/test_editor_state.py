@@ -18,6 +18,24 @@ class EditorStateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.state.select(GameObject("Intrus"))
 
+    def test_editor_state_supports_multiple_selection_and_primary_target(self):
+        second = GameObject("Deuxième")
+        self.system.active_scene.add_object(second)
+        self.state.select(self.obj)
+        self.state.select(second, additive=True)
+        self.assertEqual(self.state.selected_objects, (self.obj, second))
+        self.assertIs(self.state.selected, second)
+        self.state.select(self.obj, additive=True, toggle=True)
+        self.assertEqual(self.state.selected_objects, (second,))
+
+    def test_clearing_selection_removes_all_selected_objects(self):
+        second = GameObject("Deuxième")
+        self.system.active_scene.add_object(second)
+        self.state.selection.select_many((self.obj, second))
+        self.state.clear_selection()
+        self.assertEqual(self.state.selected_objects, ())
+        self.assertIsNone(self.state.selected)
+
     def test_modes_and_axes_are_validated(self):
         self.state.set_mode("Échelle")
         self.state.set_axis("Y")
