@@ -15,7 +15,7 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 3 : bibliothèque mathématique 2D/3D, vecteurs, matrices, projections, caméra, quaternions et transformations.
 - [x] Étape 4 : GameObjects, composants, scènes, hiérarchie parent/enfant et matrices monde.
 - [x] Étape 5 : maillages triangulés, bornes 3D, normales, UV, cube, plan, sphère UV et MeshComponent.
-- [ ] Étapes suivantes : viewport 3D, caméra éditeur, hiérarchie visuelle, inspecteur, gizmos et sauvegarde des scènes.
+- [x] Étape 6 : viewport OpenGL 3.3, shaders, buffers GPU, grille 3D, caméra orbitale et navigation.
 
 ### Conversations suivantes
 
@@ -35,7 +35,15 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Le noyau ouvre une fenêtre OpenGL sombre. Le viewport 3D et les outils d'édition seront construits dans les étapes suivantes.
+Le moteur ouvre un viewport OpenGL 3.3 avec une scène de démonstration (sol, cube et sphère). La hiérarchie, l'inspecteur et les gizmos seront ajoutés dans les étapes suivantes.
+
+## Naviguer dans le viewport
+
+- **Bouton central + déplacement souris** : orbiter autour de la scène.
+- **Molette** : zoom avant/arrière.
+- **W / A / S / D** : déplacer la cible de la caméra.
+- **E / Q** : monter/descendre.
+- **Échap** : fermer le moteur.
 
 ## Utiliser les primitives 3D
 
@@ -89,6 +97,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 3 — Mathématiques 3D](docs/ETAPE_03_MATHEMATIQUES_3D.md)
 - [Étape 4 — Objets et scènes](docs/ETAPE_04_OBJETS_SCENES.md)
 - [Étape 5 — Géométrie 3D](docs/ETAPE_05_GEOMETRIE_3D.md)
+- [Étape 6 — Viewport et caméra](docs/ETAPE_06_VIEWPORT_CAMERA.md)
 
 ## Structure actuelle
 
@@ -98,6 +107,9 @@ HORROR-ENGINE/
 ├── docs/
 ├── engine/
 │   ├── core/
+│   ├── editor/
+│   ├── renderer/
+│   ├── geometry/
 │   ├── math/
 │   └── scene/
 ├── tests/
