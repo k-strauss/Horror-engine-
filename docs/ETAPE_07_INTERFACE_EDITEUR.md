@@ -28,7 +28,7 @@ Les tests unitaires couvrent la sélection, la validation de scène, les modes/a
 
 ## Limites connues
 - Le picking direct utilise les boîtes englobantes des maillages ; ce n'est pas une sélection triangle par triangle.
-- Les axes colorés du gizmo sont visibles, mais les poignées ne sont pas encore manipulables directement à la souris. Les transformations se font via les touches ou l'inspecteur.
+- Les axes colorés du gizmo sont manipulables par glisser-déposer. Le picking reste basé sur les boîtes englobantes et la sélection triangle par triangle reste à développer.
 - L'agencement dockable, les icônes et les fenêtres personnalisables seront améliorés.
 - La CI Linux ne valide pas le rendu réel sur un GPU Windows. Il faut lancer le programme sur un PC Windows avec OpenGL 3.3 pour confirmer le comportement du pilote et de l'interface.
 
