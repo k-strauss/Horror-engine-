@@ -17,7 +17,9 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 5 : maillages triangulés, bornes 3D, normales, UV, cube, plan, sphère UV et MeshComponent.
 - [x] Étape 6 : viewport OpenGL 3.3, shaders, buffers GPU, grille 3D, caméra orbitale et navigation.
 - [x] Étape 7 : interface Dear ImGui, hiérarchie, inspecteur, création/suppression d'objets, sélection par clic, surbrillance et axes de gizmo.
-- [x] Étape 8 : sauvegarde/chargement JSON des scènes, hiérarchie, transformations, maillages et contrôles de validation.\n- [x] Étape 9 : création dans l'éditeur de cubes, sphères, cylindres, sols, murs, portes, repères de lumière/caméra et prototype de monstre.
+- [x] Étape 8 : sauvegarde/chargement JSON des scènes, hiérarchie, transformations, maillages et contrôles de validation.
+- [x] Étape 9 : création dans l'éditeur de cubes, sphères, cylindres, sols, murs, portes, repères de lumière/caméra et prototype de monstre.
+- [x] Étape 10 : gestionnaire de sélection simple/multiple, Ctrl + clic, désélection, contours filaires et suppression groupée.
 
 ### Conversations suivantes
 
@@ -41,7 +43,7 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 
 ## Utiliser l'éditeur
 
-- **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie.
+- **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie ; Ctrl + clic ajoute/retire des objets ; clic dans le vide désélectionne tout.
 - **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
 - **Panneau Hiérarchie** : créer les neuf catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière, caméra, monstre), supprimer l'objet sélectionné, sauvegarder ou charger une scène JSON.
 - **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation et échelle.
@@ -49,7 +51,7 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
-La sélection 3D utilise les boîtes englobantes des maillages. Le gizmo affiche les trois axes colorés. Les axes du gizmo sont manipulables par glisser-déposer pour déplacer, tourner ou redimensionner l'objet. La sélection triangle par triangle reste à développer.
+La sélection 3D utilise les boîtes englobantes des maillages. Les objets sélectionnés reçoivent un contour filaire ; le dernier sélectionné reste la cible principale des outils. Le gizmo affiche les trois axes colorés. Les axes du gizmo sont manipulables par glisser-déposer pour déplacer, tourner ou redimensionner l'objet. La sélection triangle par triangle reste à développer.
 
 ## Sauvegarder et charger une scène
 
@@ -75,10 +77,13 @@ floor.add_component(MeshComponent(create_plane(size=12)))
 crate = GameObject("Caisse")
 crate.add_component(MeshComponent(create_cube(size=1.5)))
 marker = GameObject("Repère sphérique")
-marker.add_component(MeshComponent(create_uv_sphere(radius=0.25)))\ncolumn = GameObject("Colonne")\ncolumn.add_component(MeshComponent(create_cylinder(radius=0.4, height=3.0)))
+marker.add_component(MeshComponent(create_uv_sphere(radius=0.25)))
+column = GameObject("Colonne")
+column.add_component(MeshComponent(create_cylinder(radius=0.4, height=3.0)))
 scene.add_object(floor)
 scene.add_object(crate)
-scene.add_object(marker)\nscene.add_object(column)
+scene.add_object(marker)
+scene.add_object(column)
 ```
 
 ## Tests
@@ -100,7 +105,9 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 5 — Géométrie 3D](docs/ETAPE_05_GEOMETRIE_3D.md)
 - [Étape 6 — Viewport et caméra](docs/ETAPE_06_VIEWPORT_CAMERA.md)
 - [Étape 7 — Interface de l'éditeur](docs/ETAPE_07_INTERFACE_EDITEUR.md)
-- [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md)\n- [Étape 9 — Création d'objets et prefabs](docs/ETAPE_09_CREATION_OBJETS.md)
+- [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md)
+- [Étape 9 — Création d'objets et prefabs](docs/ETAPE_09_CREATION_OBJETS.md)
+- [Étape 10 — Gestionnaire de sélection](docs/ETAPE_10_GESTION_SELECTION.md)
 
 ## Structure actuelle
 
