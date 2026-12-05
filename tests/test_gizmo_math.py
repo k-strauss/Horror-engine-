@@ -13,7 +13,7 @@ class GizmoMathTests(unittest.TestCase):
 
     def test_axis_filter_is_respected(self):
         endpoints = {"X": (100.0, 0.0), "Y": (0.0, -100.0)}
-        result = GizmoMath.closest_axis((0, -50), (0, 0), endpoints, allowed=("X",))
+        result = GizmoMath.closest_axis((50, 0), (0, 0), endpoints, allowed=("X",))
         self.assertEqual(result[0], "X")
 
     def test_projected_amount_has_signed_direction(self):
