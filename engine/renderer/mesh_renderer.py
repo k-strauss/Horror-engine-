@@ -228,7 +228,7 @@ class MeshRenderer:
         glBindVertexArray(0)
 
     def draw_outline(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4,
-                     color: tuple[float, float, float] = (1.0, 0.62, 0.12), line_width: float = 2.0) -> None:
+                     color: tuple[float, float, float] = (1.0, 0.62, 0.12), line_width: float = 1.0) -> None:
         """Dessine le contour filaire du maillage sélectionné."""
         if not self.initialized:
             raise RuntimeError("Le MeshRenderer doit être initialisé avec un contexte OpenGL actif.")
