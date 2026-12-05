@@ -1,8 +1,8 @@
 # HORROR ENGINE
 
-**HORROR ENGINE est un moteur de création de jeux vidéo 3D spécialisé dans l'horreur. Ce dépôt contient le code du moteur et de son éditeur — ce n'est pas un jeu.**
+**HORROR ENGINE est un moteur de création de jeux vidéo 3D spécialisé dans l'horreur. Ce dépôt contient le moteur et son éditeur — ce n'est pas un jeu.**
 
-## Vision du projet
+## Vision
 
 Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, tester et exporter leurs propres jeux d'horreur. Le projet est développé progressivement en Python, Pygame et PyOpenGL.
 
@@ -10,7 +10,8 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 
 ### Conversation 1 — Noyau et éditeur 3D
 
-- [x] Étape 1 : initialisation du moteur, fenêtre Pygame/OpenGL, boucle principale, événements et arrêt propre.
+- [x] Étape 1 : initialisation Pygame/OpenGL, fenêtre, boucle principale, événements système et arrêt propre.
+- [x] Étape 2 : bus d'événements, interface commune des systèmes, gestionnaire de cycle de vie, orchestration des mises à jour et du rendu, tests unitaires et CI.
 - [ ] Étapes suivantes : mathématiques 3D, objets, viewport, caméra éditeur, hiérarchie, inspecteur, transformations, scènes et sauvegardes.
 
 ### Conversations suivantes
@@ -31,35 +32,51 @@ pip install -r requirements.txt
 python main.py
 ```
 
-La première étape ouvre une fenêtre OpenGL sombre et redimensionnable. Le viewport est encore vide : les outils d'édition 3D arrivent dans les étapes suivantes.
+Le noyau ouvre une fenêtre OpenGL sombre. Le viewport 3D et les outils d'édition seront construits dans les étapes suivantes.
+
+## Tests
+
+```powershell
+python -m compileall -q engine tests main.py
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions exécute automatiquement ces vérifications sur les push et pull requests vers `main`.
 
 ## Documentation
 
 - [Étape 1 — Initialisation du moteur](docs/ETAPE_01_INITIALISATION.md)
+- [Audit technique de l'étape 1](docs/AUDIT_ETAPE_01.md)
+- [Étape 2 — Gestion centrale des systèmes](docs/ETAPE_02_GESTION_CENTRALE.md)
 
 ## Structure actuelle
 
 ```text
 HORROR-ENGINE/
-├── engine/
-│   ├── __init__.py
-│   └── core/
-│       ├── __init__.py
-│       ├── config.py
-│       └── engine.py
+├── .github/workflows/tests.yml
 ├── docs/
-│   └── ETAPE_01_INITIALISATION.md
-├── .gitignore
+│   ├── AUDIT_ETAPE_01.md
+│   ├── ETAPE_01_INITIALISATION.md
+│   └── ETAPE_02_GESTION_CENTRALE.md
+├── engine/
+│   └── core/
+│       ├── config.py
+│       ├── engine.py
+│       ├── events.py
+│       ├── system.py
+│       └── system_manager.py
+├── tests/
 ├── main.py
-└── requirements.txt
+├── requirements.txt
+└── .gitignore
 ```
 
-## Philosophie de développement
+## Philosophie
 
 - Code organisé en modules et commenté en français.
 - Pas de fonctionnalité fictive : chaque système doit être implémenté et testé.
 - Préserver les fonctionnalités existantes lors des évolutions.
-- Vérifier les dépendances et la compatibilité Windows avant chaque livraison.
+- Distinguer les tests automatisés des vérifications graphiques sur un vrai PC.
 
 ## Licence
 
