@@ -14,7 +14,8 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 2 : bus d'événements, systèmes, cycle de vie, orchestration, tests et CI.
 - [x] Étape 3 : bibliothèque mathématique 2D/3D, vecteurs, matrices, projections, caméra, quaternions et transformations.
 - [x] Étape 4 : GameObjects, composants, scènes, hiérarchie parent/enfant et matrices monde.
-- [ ] Étapes suivantes : primitives/maillages, viewport 3D, caméra éditeur, hiérarchie visuelle, inspecteur, gizmos et sauvegarde des scènes.
+- [x] Étape 5 : maillages triangulés, bornes 3D, normales, UV, cube, plan, sphère UV et MeshComponent.
+- [ ] Étapes suivantes : viewport 3D, caméra éditeur, hiérarchie visuelle, inspecteur, gizmos et sauvegarde des scènes.
 
 ### Conversations suivantes
 
@@ -35,6 +36,26 @@ python main.py
 ```
 
 Le noyau ouvre une fenêtre OpenGL sombre. Le viewport 3D et les outils d'édition seront construits dans les étapes suivantes.
+
+## Utiliser les primitives 3D
+
+```python
+from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_sphere
+from engine.scene import GameObject, Scene
+
+scene = Scene("Laboratoire abandonné")
+room_floor = GameObject("Sol")
+room_floor.add_component(MeshComponent(create_plane(size=12)))
+crate = GameObject("Caisse")
+crate.add_component(MeshComponent(create_cube(size=1.5)))
+light_marker = GameObject("Repère sphérique")
+light_marker.add_component(MeshComponent(create_uv_sphere(radius=0.25)))
+scene.add_object(room_floor)
+scene.add_object(crate)
+scene.add_object(light_marker)
+```
+
+Les maillages sont actuellement conservés côté CPU. Le viewport et le transfert vers les buffers OpenGL seront ajoutés ensuite.
 
 ## Utiliser le système de scènes
 
@@ -67,6 +88,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 2 — Gestion centrale](docs/ETAPE_02_GESTION_CENTRALE.md)
 - [Étape 3 — Mathématiques 3D](docs/ETAPE_03_MATHEMATIQUES_3D.md)
 - [Étape 4 — Objets et scènes](docs/ETAPE_04_OBJETS_SCENES.md)
+- [Étape 5 — Géométrie 3D](docs/ETAPE_05_GEOMETRIE_3D.md)
 
 ## Structure actuelle
 
