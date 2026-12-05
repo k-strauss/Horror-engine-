@@ -45,7 +45,7 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 
 - **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie ; Ctrl + clic ajoute/retire des objets ; clic dans le vide désélectionne tout.
 - **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
-- **Panneau Hiérarchie** : créer les neuf catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière, caméra, monstre), supprimer l'objet sélectionné, sauvegarder ou charger une scène JSON.
+- **Panneau Hiérarchie** : créer les neuf catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière, caméra, monstre), supprimer la sélection, sauvegarder ou charger une scène JSON.
 - **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation et échelle.
 - **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ.
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
