@@ -1,6 +1,6 @@
 """État partagé de sélection et outils de transformation de l'éditeur."""
 from __future__ import annotations
-from engine.math import Vector3
+from engine.math import Quaternion, Vector3
 from engine.scene import GameObject, SceneSystem
 
 class EditorState:
@@ -48,6 +48,15 @@ class EditorState:
                 if self.axis in (axis, "XYZ"):
                     values[index] = max(0.01, values[index] + delta)
             transform.scale = Vector3(*values)
+        elif self.mode == "Tourner":
+            axes = {
+                "X": Vector3.RIGHT,
+                "Y": Vector3.UP,
+                "Z": Vector3(0, 0, 1),
+                "XYZ": Vector3(1, 1, 1).normalized(),
+            }
+            delta_rotation = Quaternion.from_axis_angle(axes[self.axis], delta)
+            transform.rotation = (transform.rotation * delta_rotation).normalized()
         else:
             return False
         return True
