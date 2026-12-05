@@ -11,9 +11,10 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 ### Conversation 1 — Noyau et éditeur 3D
 
 - [x] Étape 1 : initialisation Pygame/OpenGL, fenêtre, boucle principale et arrêt propre.
-- [x] Étape 2 : bus d'événements, interface commune des systèmes, gestionnaire de cycle de vie, orchestration, tests unitaires et CI.
-- [x] Étape 3 : bibliothèque mathématique 2D/3D, vecteurs, matrices 4×4, projections, caméra, quaternions et transformations.
-- [ ] Étapes suivantes : objets, scènes, viewport 3D, caméra éditeur, hiérarchie, inspecteur, gizmos et sauvegardes.
+- [x] Étape 2 : bus d'événements, systèmes, cycle de vie, orchestration, tests et CI.
+- [x] Étape 3 : bibliothèque mathématique 2D/3D, vecteurs, matrices, projections, caméra, quaternions et transformations.
+- [x] Étape 4 : GameObjects, composants, scènes, hiérarchie parent/enfant et matrices monde.
+- [ ] Étapes suivantes : primitives/maillages, viewport 3D, caméra éditeur, hiérarchie visuelle, inspecteur, gizmos et sauvegarde des scènes.
 
 ### Conversations suivantes
 
@@ -35,6 +36,21 @@ python main.py
 
 Le noyau ouvre une fenêtre OpenGL sombre. Le viewport 3D et les outils d'édition seront construits dans les étapes suivantes.
 
+## Utiliser le système de scènes
+
+```python
+from engine.math import Transform, Vector3
+from engine.scene import GameObject, Scene, SceneSystem
+
+scene = Scene("Laboratoire abandonné")
+room = GameObject("Salle")
+door = GameObject("Porte", Transform(position=Vector3(0, 0, -3)))
+room.add_child(door)
+scene.add_object(room)
+
+engine.register_system(SceneSystem(scene))
+```
+
 ## Tests
 
 ```powershell
@@ -46,10 +62,11 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 
 ## Documentation
 
-- [Étape 1 — Initialisation du moteur](docs/ETAPE_01_INITIALISATION.md)
-- [Audit technique de l'étape 1](docs/AUDIT_ETAPE_01.md)
-- [Étape 2 — Gestion centrale des systèmes](docs/ETAPE_02_GESTION_CENTRALE.md)
+- [Étape 1 — Initialisation](docs/ETAPE_01_INITIALISATION.md)
+- [Audit de l'étape 1](docs/AUDIT_ETAPE_01.md)
+- [Étape 2 — Gestion centrale](docs/ETAPE_02_GESTION_CENTRALE.md)
 - [Étape 3 — Mathématiques 3D](docs/ETAPE_03_MATHEMATIQUES_3D.md)
+- [Étape 4 — Objets et scènes](docs/ETAPE_04_OBJETS_SCENES.md)
 
 ## Structure actuelle
 
@@ -57,20 +74,10 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 HORROR-ENGINE/
 ├── .github/workflows/tests.yml
 ├── docs/
-│   ├── AUDIT_ETAPE_01.md
-│   ├── ETAPE_01_INITIALISATION.md
-│   ├── ETAPE_02_GESTION_CENTRALE.md
-│   └── ETAPE_03_MATHEMATIQUES_3D.md
 ├── engine/
 │   ├── core/
-│   └── math/
-│       ├── math_utils.py
-│       ├── matrix4.py
-│       ├── quaternion.py
-│       ├── transform.py
-│       ├── vector2.py
-│       ├── vector3.py
-│       └── vector4.py
+│   ├── math/
+│   └── scene/
 ├── tests/
 ├── main.py
 ├── requirements.txt
@@ -79,7 +86,7 @@ HORROR-ENGINE/
 
 ## Philosophie
 
-- Code organisé en modules et commenté en français.
+- Code modulaire et documenté en français.
 - Pas de fonctionnalité fictive : chaque système doit être implémenté et testé.
 - Préserver les fonctionnalités existantes lors des évolutions.
 - Distinguer les tests automatisés des vérifications graphiques sur un vrai PC.
