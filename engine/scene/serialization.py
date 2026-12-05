@@ -1,0 +1,276 @@
+"""Sauvegarde et chargement sûrs des scènes HORROR ENGINE au format JSON."""
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+from typing import Any
+
+from engine.geometry import MeshComponent, MeshData
+from engine.math import Quaternion, Transform, Vector3
+from .game_object import GameObject
+from .scene import Scene
+
+_FORMAT = "horror_engine_scene"
+_VERSION = 1
+_MAX_FILE_BYTES = 50 * 1024 * 1024
+_MAX_OBJECTS = 10000
+_MAX_VERTICES_PER_MESH = 2_000_000
+_MAX_DEPTH = 256
+
+
+class SceneSerializer:
+    """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
+
+    Version 1 conserve les identifiants, les transformations locales, les
+    hiérarchies, l'état actif et les MeshComponent (positions, normales, UV,
+    indices et état enabled). Les composants inconnus sont refusés explicitement
+    afin de ne jamais prétendre avoir sauvegardé des données perdues.
+    """
+
+    @staticmethod
+    def _vector(value: Vector3) -> list[float]:
+        values = value.to_tuple()
+        if not all(math.isfinite(float(item)) for item in values):
+            raise ValueError("Une transformation contient une valeur non finie.")
+        return [float(item) for item in values]
+
+    @classmethod
+    def _encode_mesh(cls, mesh: MeshData) -> dict[str, Any]:
+        if mesh.vertex_count > _MAX_VERTICES_PER_MESH:
+            raise ValueError("Le maillage dépasse la limite de sommets autorisée.")
+        return {
+            "name": mesh.name,
+            "positions": [cls._vector(item) for item in mesh.positions],
+            "indices": list(mesh.indices),
+            "normals": [cls._vector(item) for item in mesh.normals],
+            "uvs": [[float(u), float(v)] for u, v in mesh.uvs],
+        }
+
+    @classmethod
+    def _encode_object(cls, obj: GameObject, seen: set[str], depth: int) -> dict[str, Any]:
+        if depth > _MAX_DEPTH:
+            raise ValueError("La hiérarchie dépasse la profondeur maximale.")
+        if obj.id in seen:
+            raise ValueError("La scène contient un identifiant dupliqué ou une boucle.")
+        seen.add(obj.id)
+        transform = obj.transform
+        rotation = transform.rotation.normalized()
+        components = []
+        for component in obj.components:
+            if isinstance(component, MeshComponent):
+                components.append({
+                    "type": "MeshComponent",
+                    "enabled": bool(component.enabled),
+                    "mesh": cls._encode_mesh(component.mesh),
+                })
+            else:
+                raise TypeError(
+                    f"Le composant {type(component).__name__} n'a pas encore de sérialiseur."
+                )
+        return {
+            "id": obj.id,
+            "name": obj.name,
+            "active": bool(obj.active),
+            "transform": {
+                "position": cls._vector(transform.position),
+                "rotation": [rotation.x, rotation.y, rotation.z, rotation.w],
+                "scale": cls._vector(transform.scale),
+            },
+            "components": components,
+            "children": [
+                cls._encode_object(child, seen, depth + 1)
+                for child in obj.children
+            ],
+        }
+
+    @classmethod
+    def to_dict(cls, scene: Scene) -> dict[str, Any]:
+        if not isinstance(scene, Scene):
+            raise TypeError("SceneSerializer attend une instance de Scene.")
+        seen: set[str] = set()
+        objects = [
+            cls._encode_object(root, seen, 0)
+            for root in scene.root_objects
+        ]
+        if len(seen) > _MAX_OBJECTS:
+            raise ValueError("La scène dépasse la limite de 10 000 objets.")
+        return {
+            "format": _FORMAT,
+            "version": _VERSION,
+            "scene": {"id": scene.id, "name": scene.name, "objects": objects},
+        }
+
+    @staticmethod
+    def _require_mapping(value: Any, label: str) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise ValueError(f"Le champ {label} doit être un objet JSON.")
+        return value
+
+    @staticmethod
+    def _number(value: Any, label: str) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"Le champ {label} doit être un nombre.")
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError(f"Le champ {label} doit être fini.")
+        return result
+
+    @classmethod
+    def _read_vector(cls, value: Any, label: str) -> Vector3:
+        if not isinstance(value, list) or len(value) != 3:
+            raise ValueError(f"Le champ {label} doit contenir trois nombres.")
+        return Vector3(*(cls._number(item, label) for item in value))
+
+    @classmethod
+    def _read_mesh(cls, data: Any) -> MeshData:
+        raw = cls._require_mapping(data, "mesh")
+        name = raw.get("name")
+        positions_raw, indices_raw = raw.get("positions"), raw.get("indices")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Nom de maillage invalide.")
+        if not isinstance(positions_raw, list) or not positions_raw:
+            raise ValueError("Le maillage doit contenir des positions.")
+        if len(positions_raw) > _MAX_VERTICES_PER_MESH:
+            raise ValueError("Le maillage dépasse la limite de sommets autorisée.")
+        if not isinstance(indices_raw, list):
+            raise ValueError("Les indices du maillage doivent être une liste.")
+        positions = tuple(cls._read_vector(item, "position de sommet") for item in positions_raw)
+        if any(isinstance(item, bool) or not isinstance(item, int) for item in indices_raw):
+            raise ValueError("Les indices du maillage doivent être des entiers.")
+        indices = tuple(indices_raw)
+
+        normals_raw = raw.get("normals", [])
+        if not isinstance(normals_raw, list):
+            raise ValueError("Les normales doivent être une liste.")
+        normals = tuple(cls._read_vector(item, "normale") for item in normals_raw)
+        uvs_raw = raw.get("uvs", [])
+        if not isinstance(uvs_raw, list):
+            raise ValueError("Les UV doivent être une liste.")
+        uvs = []
+        for uv in uvs_raw:
+            if not isinstance(uv, list) or len(uv) != 2:
+                raise ValueError("Chaque UV doit contenir deux nombres.")
+            uvs.append(tuple(cls._number(item, "UV") for item in uv))
+        return MeshData(positions, indices, normals, tuple(uvs), name)
+
+    @classmethod
+    def _read_object(cls, data: Any, counter: list[int], depth: int = 0) -> GameObject:
+        if depth > _MAX_DEPTH:
+            raise ValueError("La hiérarchie dépasse la profondeur maximale.")
+        counter[0] += 1
+        if counter[0] > _MAX_OBJECTS:
+            raise ValueError("La scène dépasse la limite de 10 000 objets.")
+        raw = cls._require_mapping(data, "objet")
+        object_id, name = raw.get("id"), raw.get("name")
+        if not isinstance(object_id, str) or not object_id.strip():
+            raise ValueError("Identifiant d'objet invalide.")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Nom d'objet invalide.")
+        active = raw.get("active", True)
+        if not isinstance(active, bool):
+            raise ValueError("L'état active doit être booléen.")
+
+        transform_data = cls._require_mapping(raw.get("transform"), "transform")
+        position = cls._read_vector(transform_data.get("position"), "position")
+        scale = cls._read_vector(transform_data.get("scale"), "échelle")
+        rotation_raw = transform_data.get("rotation")
+        if not isinstance(rotation_raw, list) or len(rotation_raw) != 4:
+            raise ValueError("La rotation doit contenir quatre composantes quaternion.")
+        rotation = Quaternion(*(cls._number(item, "rotation") for item in rotation_raw))
+        if rotation.length() <= 1e-12:
+            raise ValueError("Le quaternion de rotation ne peut pas être nul.")
+        obj = GameObject(name, Transform(position, rotation.normalized(), scale), object_id)
+        obj.active = active
+
+        components = raw.get("components", [])
+        if not isinstance(components, list):
+            raise ValueError("Les composants doivent être une liste.")
+        for component_data in components:
+            component_raw = cls._require_mapping(component_data, "composant")
+            if component_raw.get("type") != "MeshComponent":
+                raise ValueError(f"Type de composant non pris en charge : {component_raw.get('type')!r}")
+            enabled = component_raw.get("enabled", True)
+            if not isinstance(enabled, bool):
+                raise ValueError("L'état enabled du composant doit être booléen.")
+            component = MeshComponent(cls._read_mesh(component_raw.get("mesh")))
+            component.enabled = enabled
+            obj.add_component(component)
+
+        children = raw.get("children", [])
+        if not isinstance(children, list):
+            raise ValueError("Les enfants doivent être une liste.")
+        for child_data in children:
+            obj.add_child(cls._read_object(child_data, counter, depth + 1))
+        return obj
+
+    @classmethod
+    def from_dict(cls, data: Any) -> Scene:
+        root = cls._require_mapping(data, "racine")
+        if root.get("format") != _FORMAT:
+            raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
+        version = root.get("version")
+        if isinstance(version, bool) or version != _VERSION:
+            raise ValueError(f"Version de scène non prise en charge : {version!r}")
+        scene_data = cls._require_mapping(root.get("scene"), "scene")
+        scene_id, name = scene_data.get("id"), scene_data.get("name")
+        if not isinstance(scene_id, str) or not scene_id.strip():
+            raise ValueError("Identifiant de scène invalide.")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Nom de scène invalide.")
+        objects = scene_data.get("objects")
+        if not isinstance(objects, list):
+            raise ValueError("Les objets de scène doivent être une liste.")
+        if len(objects) > _MAX_OBJECTS:
+            raise ValueError("La scène dépasse la limite de 10 000 objets.")
+        scene = Scene(name, scene_id)
+        counter = [0]
+        for object_data in objects:
+            scene.add_object(cls._read_object(object_data, counter))
+        return scene
+
+    @classmethod
+    def save(cls, scene: Scene, path: str | os.PathLike[str]) -> Path:
+        """Écrit un JSON UTF-8 par remplacement atomique pour éviter les fichiers tronqués."""
+        destination = Path(path).expanduser()
+        if not str(destination).strip() or destination.name in ("", ".", ".."):
+            raise ValueError("Chemin de sauvegarde invalide.")
+        payload = json.dumps(cls.to_dict(scene), ensure_ascii=False, indent=2, allow_nan=False)
+        encoded = payload.encode("utf-8")
+        if len(encoded) > _MAX_FILE_BYTES:
+            raise ValueError("Le fichier de scène dépasse la limite de 50 Mio.")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary_name = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb", prefix=f".{destination.name}.", suffix=".tmp",
+                dir=destination.parent, delete=False,
+            ) as temporary:
+                temporary_name = temporary.name
+                temporary.write(encoded)
+                temporary.flush()
+                os.fsync(temporary.fileno())
+            os.replace(temporary_name, destination)
+        except Exception:
+            if temporary_name and os.path.exists(temporary_name):
+                os.unlink(temporary_name)
+            raise
+        return destination
+
+    @classmethod
+    def load(cls, path: str | os.PathLike[str]) -> Scene:
+        """Charge une scène en mémoire puis la valide entièrement avant de la retourner."""
+        source = Path(path).expanduser()
+        if not source.is_file():
+            raise FileNotFoundError(f"Fichier de scène introuvable : {source}")
+        size = source.stat().st_size
+        if size > _MAX_FILE_BYTES:
+            raise ValueError("Le fichier de scène dépasse la limite de 50 Mio.")
+        try:
+            with source.open("r", encoding="utf-8") as file:
+                data = json.load(file)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError(f"Fichier de scène JSON invalide : {error}") from error
+        return cls.from_dict(data)
