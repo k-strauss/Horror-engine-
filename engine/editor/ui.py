@@ -1,19 +1,21 @@
-"""Interface de l'éditeur : hiérarchie, inspecteur et outils."""
+"""Interface de l'éditeur : hiérarchie, inspecteur, outils et fichiers de scène."""
 from __future__ import annotations
 import logging
+from pathlib import Path
 import imgui
 import pygame
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent, create_cube
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import GameObject, SceneSystem
+from engine.scene import GameObject, SceneSerializer, SceneSystem
 from .editor_state import EditorState
 
 LOGGER = logging.getLogger("horror_engine.editor.ui")
 
+
 class EditorUISystem(EngineSystem):
-    """Affiche les panneaux de hiérarchie et d'inspection via Dear ImGui."""
+    """Affiche les panneaux de hiérarchie, d'inspection et de gestion de scène."""
     name = "editor_ui"
     priority = 300
 
@@ -25,6 +27,8 @@ class EditorUISystem(EngineSystem):
         self.backend: PygameRenderer | None = None
         self._initialized = False
         self._new_object_index = 1
+        self._scene_path = "projects/ma_scene.json"
+        self._file_status = "Aucun fichier chargé"
 
     def initialize(self, engine) -> None:
         imgui.create_context()
@@ -43,10 +47,32 @@ class EditorUISystem(EngineSystem):
             self.backend.process_inputs()
             imgui.new_frame()
 
+    def _save_scene(self) -> None:
+        try:
+            path = SceneSerializer.save(self.scene_system.active_scene, self._scene_path)
+            self._scene_path = str(path)
+            self._file_status = f"Sauvegardé : {path}"
+            LOGGER.info("Scène sauvegardée : %s", path)
+        except (OSError, TypeError, ValueError) as error:
+            self._file_status = f"Erreur de sauvegarde : {error}"
+            LOGGER.exception("Impossible de sauvegarder la scène.")
+
+    def _load_scene(self) -> None:
+        try:
+            scene = SceneSerializer.load(self._scene_path)
+            self.scene_system.set_active_scene(scene)
+            self.state.select(None)
+            self._new_object_index = sum(1 for _ in scene.iter_objects())
+            self._file_status = f"Chargé : {self._scene_path}"
+            LOGGER.info("Scène chargée : %s", self._scene_path)
+        except (OSError, TypeError, ValueError) as error:
+            self._file_status = f"Erreur de chargement : {error}"
+            LOGGER.exception("Impossible de charger la scène.")
+
     def _draw_hierarchy(self) -> None:
         scene = self.scene_system.active_scene
         imgui.set_next_window_position(10, 10, condition=imgui.ONCE)
-        imgui.set_next_window_size(250, 420, condition=imgui.ONCE)
+        imgui.set_next_window_size(250, 500, condition=imgui.ONCE)
         imgui.begin("Hiérarchie", True)
         imgui.text(scene.name)
         imgui.separator()
@@ -84,6 +110,18 @@ class EditorUISystem(EngineSystem):
         if imgui.button("Supprimer") and self.state.selected is not None:
             scene.remove_object(self.state.selected, recursive=True)
             self.state.select(None)
+
+        imgui.separator()
+        imgui.text("FICHIERS DE SCÈNE")
+        changed, path = imgui.input_text("Chemin .json", self._scene_path, 260)
+        if changed:
+            self._scene_path = path
+        if imgui.button("Sauvegarder"):
+            self._save_scene()
+        imgui.same_line()
+        if imgui.button("Charger"):
+            self._load_scene()
+        imgui.text_wrapped(self._file_status)
         imgui.end()
 
     def _draw_inspector(self) -> None:
