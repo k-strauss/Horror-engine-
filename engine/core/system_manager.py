@@ -20,6 +20,7 @@ class SystemManager:
         self._systems: list[EngineSystem] = []
         self._initialized_systems: list[EngineSystem] = []
         self._started = False
+        self._initializing = False
 
     @property
     def systems(self) -> tuple[EngineSystem, ...]:
@@ -31,9 +32,9 @@ class SystemManager:
         return self._started
 
     def register(self, system: EngineSystem) -> None:
-        """Enregistre un système avant le démarrage du moteur."""
-        if self._started:
-            raise RuntimeError("Impossible d'ajouter un système après le démarrage.")
+        """Enregistre un système uniquement avant le cycle d'initialisation."""
+        if self._started or self._initializing:
+            raise RuntimeError("Impossible d'ajouter un système pendant ou après le démarrage.")
         if not isinstance(system, EngineSystem):
             raise TypeError("Un système doit hériter de EngineSystem.")
         name = getattr(system, "name", None)
@@ -48,8 +49,10 @@ class SystemManager:
         """Initialise les systèmes dans l'ordre ; annule les précédents en cas d'erreur."""
         if self._started:
             return
+        self._initializing = True
         try:
-            for system in self._systems:
+            # Le tuple évite toute modification de la séquence parcourue.
+            for system in tuple(self._systems):
                 system.initialize(engine)
                 self._initialized_systems.append(system)
             self._started = True
@@ -58,6 +61,8 @@ class SystemManager:
             LOGGER.exception("Échec de l'initialisation d'un système moteur.")
             self.shutdown()
             raise
+        finally:
+            self._initializing = False
 
     def dispatch_event(self, event: object) -> None:
         """Transmet un événement à tous les systèmes initialisés."""
