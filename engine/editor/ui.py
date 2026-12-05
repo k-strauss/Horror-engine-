@@ -27,7 +27,7 @@ class EditorUISystem(EngineSystem):
         self.state = state
         self.backend: PygameRenderer | None = None
         self._initialized = False
-        self._new_object_index = 1
+        self._new_object_index = sum(1 for _ in scene_system.active_scene.iter_objects())
         self._scene_path = "projects/ma_scene.json"
         self._file_status = "Aucun fichier chargé"
 
