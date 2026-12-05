@@ -30,11 +30,20 @@ class EngineConfig:
             raise ValueError("Les dimensions minimales doivent être positives.")
         if self.width < self.min_width or self.height < self.min_height:
             raise ValueError("La résolution initiale est inférieure à la taille minimale.")
-        if not isinstance(self.target_fps, int) or self.target_fps <= 0:
+        if not isinstance(self.target_fps, int) or isinstance(self.target_fps, bool) or self.target_fps <= 0:
             raise ValueError("target_fps doit être un entier supérieur à zéro.")
-        if self.opengl_major < 3 or self.opengl_minor < 0:
+        if (
+            not isinstance(self.opengl_major, int)
+            or not isinstance(self.opengl_minor, int)
+            or self.opengl_major < 3
+            or self.opengl_minor < 0
+        ):
             raise ValueError("La version OpenGL demandée est invalide (3.0 minimum).")
         if not isinstance(self.background_color, (tuple, list)) or len(self.background_color) != 4:
             raise ValueError("background_color doit contenir quatre composantes RGBA.")
-        if not all(isinstance(value, (int, float)) and 0.0 <= value <= 1.0 for value in self.background_color):
-            raise ValueError("Les composantes RGBA doivent être comprises entre 0 et 1.")
+        if not all(
+            isinstance(value, (int, float)) and not isinstance(value, bool)
+            and 0.0 <= value <= 1.0
+            for value in self.background_color
+        ):
+            raise ValueError("Les composantes RGBA doivent être des nombres compris entre 0 et 1.")
