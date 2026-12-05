@@ -6,8 +6,10 @@ import logging
 from OpenGL.GL import (
     GL_ARRAY_BUFFER, GL_DYNAMIC_DRAW, GL_ELEMENT_ARRAY_BUFFER, GL_FLOAT, GL_FALSE,
     GL_LINES, GL_STATIC_DRAW, GL_TRIANGLES, GL_UNSIGNED_INT,
+    GL_FRONT_AND_BACK, GL_LINE, GL_FILL, GL_POLYGON_OFFSET_LINE,
     glBindBuffer, glBindVertexArray, glBufferData, glDeleteBuffers, glDeleteProgram,
     glDeleteVertexArrays, glDrawArrays, glDrawElements, glEnableVertexAttribArray,
+    glPolygonMode, glLineWidth, glEnable, glDisable, glPolygonOffset,
     glGenBuffers, glGenVertexArrays, glGetUniformLocation, glUniform3f,
     glUniformMatrix4fv, glUseProgram, glVertexAttribPointer, glCreateProgram,
     glCreateShader, glShaderSource, glCompileShader, glGetShaderiv, glGetShaderInfoLog,
@@ -224,6 +226,32 @@ class MeshRenderer:
         glBindVertexArray(gpu_mesh.vao)
         glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, None)
         glBindVertexArray(0)
+
+    def draw_outline(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4,
+                     color: tuple[float, float, float] = (1.0, 0.62, 0.12), line_width: float = 2.0) -> None:
+        """Dessine le contour filaire du maillage sélectionné."""
+        if not self.initialized:
+            raise RuntimeError("Le MeshRenderer doit être initialisé avec un contexte OpenGL actif.")
+        if not 0.5 <= line_width <= 8.0:
+            raise ValueError("L'épaisseur du contour doit être comprise entre 0.5 et 8.")
+        gpu_mesh = self._get_mesh(mesh)
+        glUseProgram(self.program)
+        self._set_matrix("u_model", model)
+        self._set_matrix("u_view", view)
+        self._set_matrix("u_projection", projection)
+        glUniform3f(self._uniforms["u_color"], *color)
+        glEnable(GL_POLYGON_OFFSET_LINE)
+        glPolygonOffset(-1.0, -1.0)
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
+        glLineWidth(line_width)
+        try:
+            glBindVertexArray(gpu_mesh.vao)
+            glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, None)
+        finally:
+            glBindVertexArray(0)
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
+            glLineWidth(1.0)
+            glDisable(GL_POLYGON_OFFSET_LINE)
 
     def shutdown(self) -> None:
         if not self.initialized:
