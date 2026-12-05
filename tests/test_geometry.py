@@ -7,6 +7,7 @@ from engine.geometry import (
     MeshComponent,
     MeshData,
     create_cube,
+    create_cylinder,
     create_plane,
     create_uv_sphere,
 )
@@ -70,8 +71,17 @@ class PrimitiveTests(unittest.TestCase):
             self.assertAlmostEqual(normal.length(), 1)
         self.assertEqual(len(mesh.uvs), mesh.vertex_count)
 
+    def test_cylinder_has_closed_surface_and_valid_normals(self):
+        mesh = create_cylinder(radius=2, height=3, segments=12)
+        self.assertEqual(mesh.vertex_count, 2 * 13 + 2 + 2 * 12)
+        self.assertEqual(mesh.triangle_count, 12 * 4)
+        self.assertEqual(mesh.bounds.minimum, Vector3(-2, -1.5, -2))
+        self.assertEqual(mesh.bounds.maximum, Vector3(2, 1.5, 2))
+        self.assertEqual(len(mesh.normals), mesh.vertex_count)
+        self.assertTrue(all(abs(normal.length() - 1.0) < 1e-6 for normal in mesh.normals))
+
     def test_primitive_parameters_are_validated(self):
-        for factory in (create_cube, create_plane, create_uv_sphere):
+        for factory in (create_cube, create_cylinder, create_plane, create_uv_sphere):
             with self.subTest(factory=factory.__name__):
                 with self.assertRaises(ValueError):
                     factory(0)
