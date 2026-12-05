@@ -1,6 +1,6 @@
 """Tests de non-régression des scènes, objets et composants."""
 import unittest
-from engine.math import Transform, Vector3
+from engine.math import Transform, Vector3, Quaternion
 from engine.scene import Component, GameObject, Scene, SceneSystem
 
 class Counter(Component):
@@ -37,10 +37,14 @@ class SceneTests(unittest.TestCase):
         a.add_child(b); b.add_child(c)
         with self.assertRaises(ValueError): c.add_child(a)
 
-    def test_scene_rejects_duplicate_ids(self):
+    def test_scene_rejects_duplicate_ids_in_tree(self):
         scene=Scene()
-        scene.add_object(GameObject("A",object_id="same"))
-        with self.assertRaises(ValueError): scene.add_object(GameObject("B",object_id="same"))
+        root=GameObject("Root",object_id="root")
+        root.add_child(GameObject("Child",object_id="same"))
+        scene.add_object(root)
+        other=GameObject("Other",object_id="other")
+        other.add_child(GameObject("Duplicate",object_id="same"))
+        with self.assertRaises(ValueError): scene.add_object(other)
 
     def test_components_attach_update_and_detach(self):
         obj=GameObject()
@@ -67,4 +71,30 @@ class SceneTests(unittest.TestCase):
         system.update(0.5)
         self.assertAlmostEqual(counter.elapsed,0.5)
 
-if __name__=="__main__": unittest.main()
+    def test_keep_world_transform_when_reparenting(self):
+        first=GameObject("A",Transform(position=Vector3(5,0,0)))
+        second=GameObject("B",Transform(position=Vector3(10,0,0)))
+        child=GameObject("Child",Transform(position=Vector3(2,0,0)))
+        first.add_child(child)
+        before=child.world_position
+        second.add_child(child,keep_world_transform=True)
+        self.assertTrue(child.world_position.almost_equal(before))
+
+    def test_remove_root_without_recursive_promotes_children(self):
+        scene=Scene()
+        root=GameObject("Root")
+        child=GameObject("Child")
+        root.add_child(child); scene.add_object(root)
+        self.assertTrue(scene.remove_object(root,recursive=False))
+        self.assertEqual(scene.root_objects,(child,))
+        self.assertIsNone(child.parent)
+
+    def test_transform_matrix_round_trip(self):
+        original=Transform(Vector3(2,3,4),Quaternion.from_axis_angle(Vector3.UP,0.7),Vector3(2,3,4))
+        restored=Transform.from_matrix(original.matrix())
+        self.assertTrue(restored.position.almost_equal(original.position))
+        self.assertTrue(restored.scale.almost_equal(original.scale))
+        self.assertTrue(restored.rotation.rotate_vector(Vector3.FORWARD).almost_equal(original.rotation.rotate_vector(Vector3.FORWARD)))
+
+if __ True:
+    pass
