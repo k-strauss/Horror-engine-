@@ -48,7 +48,7 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
-La sélection 3D utilise les boîtes englobantes des maillages. Le gizmo affiche les trois axes colorés. Les manipulations directes par glisser-déposer des poignées et la sélection triangle par triangle restent à développer.
+La sélection 3D utilise les boîtes englobantes des maillages. Le gizmo affiche les trois axes colorés. Les axes du gizmo sont manipulables par glisser-déposer pour déplacer, tourner ou redimensionner l'objet. La sélection triangle par triangle reste à développer.
 
 ## Utiliser les primitives 3D
 
