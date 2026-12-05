@@ -218,6 +218,19 @@ class EditorUISystem(EngineSystem):
             if imgui.radio_button(axis, self.state.axis == axis):
                 self.state.set_axis(axis)
             imgui.same_line()
+        imgui.new_line()
+        imgui.text("Repère :")
+        imgui.same_line()
+        for space in ("Local", "Monde"):
+            if imgui.radio_button(space, self.state.coordinate_space == space):
+                self.state.set_coordinate_space(space)
+            imgui.same_line()
+        imgui.new_line()
+        changed, snap_enabled = imgui.checkbox("Accrochage", self.state.snap_enabled)
+        if changed:
+            self.state.set_snap_enabled(snap_enabled)
+        imgui.same_line()
+        imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
 
