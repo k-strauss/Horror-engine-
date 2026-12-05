@@ -20,6 +20,7 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 8 : sauvegarde/chargement JSON des scènes, hiérarchie, transformations, maillages et contrôles de validation.
 - [x] Étape 9 : création dans l'éditeur de cubes, sphères, cylindres, sols, murs, portes, repères de lumière/caméra et prototype de monstre.
 - [x] Étape 10 : gestionnaire de sélection simple/multiple, Ctrl + clic, désélection, contours filaires et suppression groupée.
+- [x] Étape 11 : gizmos améliorés, modes visuels Déplacer/Tourner/Échelle, repères Local/Monde, accrochage et calculs de manipulation testés.
 
 ### Conversations suivantes
 
@@ -47,11 +48,13 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
 - **Panneau Hiérarchie** : créer les neuf catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière, caméra, monstre), supprimer la sélection, sauvegarder ou charger une scène JSON.
 - **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation et échelle.
-- **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ.
+- **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ. Les poignées changent selon le mode : flèches, anneaux ou poignées d'échelle.
+- **Repère** : Local oriente les axes selon l'objet et sa hiérarchie ; Monde utilise les axes globaux. Le gizmo d'échelle reste en repère local pour éviter de promettre une échelle monde non uniforme incorrecte.
+- **Accrochage** : option désactivée par défaut ; lorsqu'elle est activée, le déplacement s'aligne sur 0,25 unité, la rotation sur 15° et l'échelle sur 0,1.
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
-La sélection 3D utilise les boîtes englobantes des maillages. Les objets sélectionnés reçoivent un contour filaire ; le dernier sélectionné reste la cible principale des outils. Le gizmo affiche les trois axes colorés. Les axes du gizmo sont manipulables par glisser-déposer pour déplacer, tourner ou redimensionner l'objet. La sélection triangle par triangle reste à développer.
+La sélection 3D utilise les boîtes englobantes des maillages. Les objets sélectionnés reçoivent un contour filaire ; le dernier sélectionné reste la cible principale des outils. Les axes du gizmo sont manipulables par glisser-déposer. En rotation, l'angle est calculé dans le plan de l'écran ; ce n'est pas encore une intersection rayon-plan 3D. La sélection triangle par triangle reste à développer.
 
 ## Sauvegarder et charger une scène
 
@@ -108,6 +111,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md)
 - [Étape 9 — Création d'objets et prefabs](docs/ETAPE_09_CREATION_OBJETS.md)
 - [Étape 10 — Gestionnaire de sélection](docs/ETAPE_10_GESTION_SELECTION.md)
+- [Étape 11 — Gizmos de transformation](docs/ETAPE_11_GIZMOS_TRANSFORMATION.md)
 
 ## Structure actuelle
 
