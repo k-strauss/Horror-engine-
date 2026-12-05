@@ -1,0 +1,228 @@
+"""Rendu de maillages via OpenGL 3.3 core (VAO/VBO/EBO et shaders)."""
+
+from __future__ import annotations
+
+from array import array
+from dataclasses import dataclass
+import logging
+
+from OpenGL.GL import (
+    GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_FLOAT, GL_FALSE,
+    GL_LINES, GL_STATIC_DRAW, GL_TRIANGLES, GL_UNSIGNED_INT,
+    glBindBuffer, glBindVertexArray, glBufferData, glDeleteBuffers,
+    glDeleteProgram, glDeleteVertexArrays, glDrawArrays, glDrawElements,
+    glEnableVertexAttribArray, glGenBuffers, glGenVertexArrays,
+    glGetUniformLocation, glUniform3f, glUniformMatrix4fv,
+    glUseProgram, glVertexAttribPointer, glCreateProgram, glCreateShader,
+    glShaderSource, glCompileShader, glGetShaderiv, glGetShaderInfoLog,
+    glAttachShader, glLinkProgram, glGetProgramiv, glGetProgramInfoLog,
+    glDeleteShader, GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_COMPILE_STATUS,
+    GL_LINK_STATUS,
+)
+from engine.geometry import MeshData
+from engine.math import Matrix4, Vector3
+
+LOGGER = logging.getLogger("horror_engine.renderer")
+
+VERTEX_SHADER = """#version 330 core
+layout (location = 0) in vec3 a_position;
+layout (location = 1) in vec3 a_normal;
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+out vec3 v_normal;
+void main() {
+    vec4 world_position = u_model * vec4(a_position, 1.0);
+    v_normal = mat3(transpose(inverse(u_model))) * a_normal;
+    gl_Position = u_projection * u_view * world_position;
+}
+"""
+
+FRAGMENT_SHADER = """#version 330 core
+in vec3 v_normal;
+uniform vec3 u_color;
+out vec4 frag_color;
+void main() {
+    vec3 normal = normalize(v_normal);
+    vec3 light_direction = normalize(vec3(-0.45, 0.85, 0.35));
+    float diffuse = max(dot(normal, light_direction), 0.0);
+    float lighting = 0.28 + diffuse * 0.72;
+    frag_color = vec4(u_color * lighting, 1.0);
+}
+"""
+
+
+@dataclass(slots=True)
+class _GpuMesh:
+    vao: int
+    vertex_buffer: int
+    index_buffer: int
+    index_count: int
+
+
+class MeshRenderer:
+    """Compile les shaders et conserve une copie GPU par objet MeshData."""
+
+    def __init__(self) -> None:
+        self.program = 0
+        self._uniforms: dict[str, int] = {}
+        self._meshes: dict[int, tuple[MeshData, _GpuMesh]] = {}
+        self._grid_vao = 0
+        self._grid_vbo = 0
+        self._grid_vertex_count = 0
+        self.initialized = False
+
+    @staticmethod
+    def _compile_shader(shader_type: int, source: str) -> int:
+        shader = glCreateShader(shader_type)
+        glShaderSource(shader, source)
+        glCompileShader(shader)
+        if not glGetShaderiv(shader, GL_COMPILE_STATUS):
+            message = glGetShaderInfoLog(shader)
+            glDeleteShader(shader)
+            raise RuntimeError(f"Échec de compilation du shader : {message!r}")
+        return shader
+
+    def initialize(self) -> None:
+        if self.initialized:
+            return
+        vertex = self._compile_shader(GL_VERTEX_SHADER, VERTEX_SHADER)
+        fragment = self._compile_shader(GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
+        program = glCreateProgram()
+        try:
+            glAttachShader(program, vertex)
+            glAttachShader(program, fragment)
+            glLinkProgram(program)
+            if not glGetProgramiv(program, GL_LINK_STATUS):
+                raise RuntimeError(f"Échec de liaison du programme shader : {glGetProgramInfoLog(program)!r}")
+        except Exception:
+            glDeleteProgram(program)
+            raise
+        finally:
+            glDeleteShader(vertex)
+            glDeleteShader(fragment)
+        self.program = program
+        self._uniforms = {
+            name: glGetUniformLocation(program, name)
+            for name in ("u_model", "u_view", "u_projection", "u_color")
+        }
+        self._create_grid()
+        self.initialized = True
+        LOGGER.info("Renderer de maillages OpenGL initialisé.")
+
+    @staticmethod
+    def _matrix_data(matrix: Matrix4) -> array:
+        return array("f", matrix.to_opengl())
+
+    def _set_matrix(self, name: str, matrix: Matrix4) -> None:
+        glUniformMatrix4fv(self._uniforms[name], 1, GL_FALSE, self._matrix_data(matrix))
+
+    @staticmethod
+    def _vertex_data(mesh: MeshData) -> array:
+        if mesh.normals:
+            normals = mesh.normals
+        else:
+            accumulators = [Vector3.ZERO for _ in mesh.positions]
+            for offset in range(0, len(mesh.indices), 3):
+                ia, ib, ic = mesh.indices[offset:offset + 3]
+                a, b, c = mesh.positions[ia], mesh.positions[ib], mesh.positions[ic]
+                normal = (b - a).cross(c - a).normalized()
+                for index in (ia, ib, ic):
+                    accumulators[index] = accumulators[index] + normal
+            normals = tuple(item.normalized() for item in accumulators)
+        values = array("f")
+        for position, normal in zip(mesh.positions, normals):
+            values.extend((*position.to_tuple(), *normal.to_tuple()))
+        return values
+
+    def _upload_mesh(self, mesh: MeshData) -> _GpuMesh:
+        vao = glGenVertexArrays(1)
+        vertex_buffer = glGenBuffers(1)
+        index_buffer = glGenBuffers(1)
+        try:
+            glBindVertexArray(vao)
+            glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer)
+            glBufferData(GL_ARRAY_BUFFER, self._vertex_data(mesh), GL_STATIC_DRAW)
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer)
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, array("I", mesh.indices), GL_STATIC_DRAW)
+            stride = 6 * 4
+            glEnableVertexAttribArray(0)
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, None)
+            glEnableVertexAttribArray(1)
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, 12)
+            glBindVertexArray(0)
+            return _GpuMesh(vao, vertex_buffer, index_buffer, len(mesh.indices))
+        except Exception:
+            glDeleteBuffers(2, [vertex_buffer, index_buffer])
+            glDeleteVertexArrays(1, [vao])
+            raise
+
+    def _get_mesh(self, mesh: MeshData) -> _GpuMesh:
+        key = id(mesh)
+        cached = self._meshes.get(key)
+        if cached is not None and cached[0] is mesh:
+            return cached[1]
+        gpu_mesh = self._upload_mesh(mesh)
+        self._meshes[key] = (mesh, gpu_mesh)
+        return gpu_mesh
+
+    def _create_grid(self, extent: int = 20) -> None:
+        values = array("f")
+        for coordinate in range(-extent, extent + 1):
+            values.extend((float(coordinate), 0.0, -float(extent), 0.0, 1.0, 0.0))
+            values.extend((float(coordinate), 0.0, float(extent), 0.0, 1.0, 0.0))
+            values.extend((-float(extent), 0.0, float(coordinate), 0.0, 1.0, 0.0))
+            values.extend((float(extent), 0.0, float(coordinate), 0.0, 1.0, 0.0))
+        self._grid_vao = glGenVertexArrays(1)
+        self._grid_vbo = glGenBuffers(1)
+        glBindVertexArray(self._grid_vao)
+        glBindBuffer(GL_ARRAY_BUFFER, self._grid_vbo)
+        glBufferData(GL_ARRAY_BUFFER, values, GL_STATIC_DRAW)
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 24, None)
+        glEnableVertexAttribArray(1)
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 24, 12)
+        glBindVertexArray(0)
+        self._grid_vertex_count = len(values) // 6
+
+    def render_grid(self, view: Matrix4, projection: Matrix4) -> None:
+        if not self.initialized:
+            return
+        glUseProgram(self.program)
+        self._set_matrix("u_model", Matrix4.identity())
+        self._set_matrix("u_view", view)
+        self._set_matrix("u_projection", projection)
+        glUniform3f(self._uniforms["u_color"], 0.20, 0.23, 0.27)
+        glBindVertexArray(self._grid_vao)
+        glDrawArrays(GL_LINES, 0, self._grid_vertex_count)
+        glBindVertexArray(0)
+
+    def draw(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4, color: tuple[float, float, float] = (0.72, 0.76, 0.82)) -> None:
+        if not self.initialized:
+            raise RuntimeError("Le MeshRenderer doit être initialisé avec un contexte OpenGL actif.")
+        gpu_mesh = self._get_mesh(mesh)
+        glUseProgram(self.program)
+        self._set_matrix("u_model", model)
+        self._set_matrix("u_view", view)
+        self._set_matrix("u_projection", projection)
+        glUniform3f(self._uniforms["u_color"], *color)
+        glBindVertexArray(gpu_mesh.vao)
+        glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, None)
+        glBindVertexArray(0)
+
+    def shutdown(self) -> None:
+        if not self.initialized:
+            return
+        for _, gpu in self._meshes.values():
+            glDeleteBuffers(2, [gpu.vertex_buffer, gpu.index_buffer])
+            glDeleteVertexArrays(1, [gpu.vao])
+        self._meshes.clear()
+        if self._grid_vbo:
+            glDeleteBuffers(1, [self._grid_vbo])
+        if self._grid_vao:
+            glDeleteVertexArrays(1, [self._grid_vao])
+        if self.program:
+            glDeleteProgram(self.program)
+        self.program = self._grid_vao = self._grid_vbo = 0
+        self._grid_vertex_count = 0
+        self.initialized = False
