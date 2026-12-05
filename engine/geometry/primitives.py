@@ -107,3 +107,70 @@ def create_uv_sphere(radius: float = 0.5, segments: int = 24, rings: int = 16) -
     return MeshData(
         tuple(positions), tuple(indices), tuple(normals), tuple(uvs), "UV Sphere"
     )
+
+
+def create_cylinder(radius: float = 0.5, height: float = 1.0, segments: int = 24) -> MeshData:
+    """Crée un cylindre fermé, centré, avec normales latérales lissées."""
+    radius = _validate_size(radius, "rayon")
+    height = _validate_size(height, "hauteur")
+    if not isinstance(segments, int) or isinstance(segments, bool) or segments < 3:
+        raise ValueError("Un cylindre doit avoir au moins 3 segments.")
+
+    half_height = height * 0.5
+    positions: list[Vector3] = []
+    normals: list[Vector3] = []
+    uvs: list[tuple[float, float]] = []
+    indices: list[int] = []
+
+    # Surface latérale : deux sommets par segment pour conserver les UV.
+    for index in range(segments + 1):
+        angle = math.tau * index / segments
+        x, z = math.cos(angle), math.sin(angle)
+        normal = Vector3(x, 0.0, z)
+        positions.extend((
+            Vector3(radius * x, -half_height, radius * z),
+            Vector3(radius * x, half_height, radius * z),
+        ))
+        normals.extend((normal, normal))
+        uvs.extend(((index / segments, 0.0), (index / segments, 1.0)))
+
+    for index in range(segments):
+        bottom = index * 2
+        top = bottom + 1
+        next_bottom = bottom + 2
+        next_top = bottom + 3
+        indices.extend((bottom, top, next_bottom, next_bottom, top, next_top))
+
+    # Dessus et dessous : sommets indépendants pour des normales plates.
+    top_center = len(positions)
+    positions.append(Vector3(0, half_height, 0))
+    normals.append(Vector3.UP)
+    uvs.append((0.5, 0.5))
+    bottom_center = len(positions)
+    positions.append(Vector3(0, -half_height, 0))
+    normals.append(Vector3(0, -1, 0))
+    uvs.append((0.5, 0.5))
+
+    top_ring = len(positions)
+    for index in range(segments):
+        angle = math.tau * index / segments
+        x, z = math.cos(angle), math.sin(angle)
+        positions.append(Vector3(radius * x, half_height, radius * z))
+        normals.append(Vector3.UP)
+        uvs.append((0.5 + 0.5 * x, 0.5 + 0.5 * z))
+    bottom_ring = len(positions)
+    for index in range(segments):
+        angle = math.tau * index / segments
+        x, z = math.cos(angle), math.sin(angle)
+        positions.append(Vector3(radius * x, -half_height, radius * z))
+        normals.append(Vector3(0, -1, 0))
+        uvs.append((0.5 + 0.5 * x, 0.5 + 0.5 * z))
+
+    for index in range(segments):
+        following = (index + 1) % segments
+        indices.extend((
+            top_center, top_ring + following, top_ring + index,
+            bottom_center, bottom_ring + index, bottom_ring + following,
+        ))
+
+    return MeshData(tuple(positions), tuple(indices), tuple(normals), tuple(uvs), "Cylinder")
