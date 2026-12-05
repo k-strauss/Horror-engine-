@@ -41,10 +41,12 @@ class EditorStateTests(unittest.TestCase):
         self.state.nudge(-1, 100)
         self.assertEqual(self.obj.transform.scale, Vector3(0.01, 0.01, 0.01))
 
-    def test_rotation_mode_does_not_claim_unsupported_nudge(self):
+    def test_rotation_mode_changes_quaternion(self):
         self.state.select(self.obj)
         self.state.set_mode("Tourner")
-        self.assertFalse(self.state.nudge(1))
+        before = self.obj.transform.rotation
+        self.assertTrue(self.state.nudge(1, 0.25))
+        self.assertNotEqual(self.obj.transform.rotation, before)
 
     def test_removed_selection_is_cleared(self):
         self.state.select(self.obj)
