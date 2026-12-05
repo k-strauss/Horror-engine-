@@ -5,29 +5,30 @@ Faire évoluer le viewport technique vers un premier éditeur utilisable : hiér
 
 ## Fonctionnalités ajoutées
 - **Hiérarchie** : panneau Dear ImGui affichant les objets racines et leurs enfants. Cliquer sur un élément sélectionne l'objet.
-- **Création** : bouton « + Cube » qui ajoute une primitive à la scène et la sélectionne.
-- **Suppression** : bouton qui supprime l'objet sélectionné et sa sous-hiérarchie.
-- **Inspecteur** : renommage, activation/désactivation, édition de la position et de l'échelle, affichage des composants et du quaternion de rotation.
-- **Outils** : modes Déplacer (W), Tourner (E) et Échelle (R), sélection des axes X/Y/Z/XYZ.
-- **État partagé** : la sélection est vérifiée à chaque image ; un objet supprimé ou remplacé est automatiquement désélectionné.
+- **Création / suppression** : bouton + Cube ; suppression de l'objet sélectionné et de sa sous-hiérarchie.
+- **Inspecteur** : renommage, activation, édition de la position, de la rotation quaternion et de l'échelle ; liste des composants.
+- **Sélection 3D** : rayon calculé depuis la caméra et intersection avec les boîtes englobantes monde des maillages. L'objet le plus proche est sélectionné.
+- **Surbrillance** : couleur de l'objet sélectionné modifiée et axes X/Y/Z affichés par le gizmo.
+- **Outils** : modes Déplacer (W), Tourner (E), Échelle (R) ; axes X/Y/Z/XYZ. Les transformations peuvent être ajustées par les flèches et Page précédente/suivante.
+- **État partagé** : la sélection est contrôlée et effacée automatiquement si l'objet n'appartient plus à la scène active.
 
 ## Commandes
 - Clic dans la vue 3D ou dans la hiérarchie : sélectionner.
 - Bouton central + souris : orbiter ; molette : zoom.
-- Boutons W/E/R du panneau : choisir le mode.
-- Boutons X/Y/Z/XYZ : choisir l'axe.
-- Flèches et Page précédente/suivante : ajuster la transformation au clavier (lorsqu'un objet est sélectionné).
+- W/E/R : choisir Déplacer / Tourner / Échelle.
+- X/Y/Z/T : choisir X / Y / Z / tous les axes.
+- Flèches : ajuster X/Z ; Page précédente/suivante : ajuster Y.
 - Bouton + Cube : créer une primitive ; Supprimer : retirer l'objet sélectionné.
 
 ## Dépendance
 Dear ImGui via imgui[pygame] fournit les panneaux OpenGL. Elle est ajoutée dans requirements.txt. L'interface est rendue après le viewport.
 
 ## Vérifications
-Les tests unitaires couvrent la sélection, la validation de scène, les modes/axes, les déplacements et les limites d'échelle. La CI vérifie aussi la compilation Python et les tests de toutes les étapes précédentes.
+Les tests unitaires couvrent la sélection, la validation de scène, les modes/axes, les transformations et les limites d'échelle. La CI compile aussi tous les modules et exécute les tests de toutes les étapes précédentes.
 
 ## Limites connues
-- Le picking direct dans la vue 3D utilise les boîtes englobantes des maillages ; ce n'est pas encore une sélection triangle par triangle.
-- La rotation est affichée dans l'inspecteur sous forme de quaternion, mais sa poignée circulaire manipulable à la souris reste à développer.
+- Le picking direct utilise les boîtes englobantes des maillages ; ce n'est pas une sélection triangle par triangle.
+- Les axes colorés du gizmo sont visibles, mais les poignées ne sont pas encore manipulables directement à la souris. Les transformations se font via les touches ou l'inspecteur.
 - L'agencement dockable, les icônes et les fenêtres personnalisables seront améliorés.
 - La CI Linux ne valide pas le rendu réel sur un GPU Windows. Il faut lancer le programme sur un PC Windows avec OpenGL 3.3 pour confirmer le comportement du pilote et de l'interface.
 
