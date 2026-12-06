@@ -101,7 +101,7 @@ class NavigationWorldTests(unittest.TestCase):
         self.assertGreater(before, after)
         self.assertEqual(after, world.node_count)
 
-    def test_navigation_components_round_trip_in_scene_v8(self):
+    def test_navigation_components_round_trip_in_scene_v9(self):
         from engine.scene.serialization import SceneSerializer
         scene = Scene("Navigation")
         floor = self.make_floor(scene)
@@ -114,7 +114,7 @@ class NavigationWorldTests(unittest.TestCase):
         link.add_component(NavigationLinkComponent(Vector3.ZERO, Vector3.UP, link_id="porte"))
         scene.add_object(link)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_floor = restored.find_by_name("Sol")[0]
         self.assertEqual(restored_floor.get_component(NavigationSurfaceComponent).max_slope_degrees, 32.0)
