@@ -20,9 +20,10 @@ from engine.gameplay.components import InteractableComponent, PlayerControllerCo
 from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
 from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 from engine.gameplay.navigation_world import NavigationSurfaceComponent, NavigationObstacleComponent, NavigationLinkComponent
+from engine.gameplay.horror import HorrorLightFlickerComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 8
+_VERSION = 9
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -32,7 +33,7 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 8 ajoute les surfaces, obstacles et liens de navigation ; version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    Version 9 ajoute les composants de scintillement horrifique ; version 8 ajoute les surfaces, obstacles et liens de navigation ; version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
     maillages, matériaux PBR et lumières. Les versions 1 à 7 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
@@ -97,6 +98,14 @@ class SceneSerializer:
                     "color": list(component.color),
                     "intensity": component.intensity,
                     "range": component.range,
+                })
+            elif isinstance(component, HorrorLightFlickerComponent):
+                components.append({
+                    "type": "HorrorLightFlickerComponent",
+                    "enabled": bool(component.enabled),
+                    "strength": component.strength,
+                    "frequency": component.frequency,
+                    "seed": component.seed,
                 })
             elif isinstance(component, AudioSourceComponent):
                 components.append({
@@ -368,6 +377,12 @@ class SceneSerializer:
                     cls._number(component_raw.get("intensity", 8.0), "intensité lumière"),
                     cls._number(component_raw.get("range", 8.0), "portée lumière"),
                 )
+            elif component_type == "HorrorLightFlickerComponent" and version >= 9:
+                component = HorrorLightFlickerComponent(
+                    strength=cls._number(component_raw.get("strength", 0.28), "force scintillement"),
+                    frequency=cls._number(component_raw.get("frequency", 7.0), "fréquence scintillement"),
+                    seed=component_raw.get("seed", 1),
+                )
             elif component_type == "AudioSourceComponent" and version >= 3:
                 component = AudioSourceComponent(
                     sound_path=component_raw.get("sound_path", ""),
@@ -512,7 +527,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, 7, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, 7, 8, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
