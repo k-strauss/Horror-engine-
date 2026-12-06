@@ -289,6 +289,16 @@ class ViewportSystem(EngineSystem):
         projection = self.camera.projection_matrix(width, height)
         directional_light, point_lights = self._collect_lighting()
         self.renderer.shadows_enabled = self.state.shadows_enabled
+        self.renderer.environment_enabled = self.state.environment_enabled
+        self.renderer.environment_intensity = self.state.environment_intensity
+        if self.state.environment_reload_requested:
+            try:
+                self.renderer.load_environment_map(self.state.environment_path)
+                self.state.environment_status = f"Panorama chargé : {self.state.environment_path}"
+            except (OSError, ValueError, pygame.error) as error:
+                self.state.environment_status = f"Erreur environnement : {error}"
+            finally:
+                self.state.environment_reload_requested = False
         light_direction = (
             directional_light[0] if directional_light is not None
             else Vector3(-0.45, -0.85, -0.35).normalized()
