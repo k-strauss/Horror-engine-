@@ -16,7 +16,7 @@ from .scene import Scene
 from .lights import DirectionalLightComponent, PointLightComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 2
+_VERSION = 3
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -90,6 +90,20 @@ class SceneSerializer:
                     "color": list(component.color),
                     "intensity": component.intensity,
                     "range": component.range,
+                })
+            elif isinstance(component, AudioSourceComponent):
+                components.append({
+                    "type": "AudioSourceComponent",
+                    "enabled": bool(component.enabled),
+                    "sound_path": component.sound_path,
+                    "volume": component.volume,
+                    "loop": component.loop,
+                    "spatial": component.spatial,
+                    "min_distance": component.min_distance,
+                    "max_distance": component.max_distance,
+                    "bus": component.bus,
+                    "echo_amount": component.echo_amount,
+                    "echo_delay_ms": component.echo_delay_ms,
                 })
             else:
                 raise TypeError(
@@ -250,6 +264,18 @@ class SceneSerializer:
                     tuple(cls._number(v, "couleur lumière") for v in component_raw.get("color", [1, 1, 1])),
                     cls._number(component_raw.get("intensity", 8.0), "intensité lumière"),
                     cls._number(component_raw.get("range", 8.0), "portée lumière"),
+                )
+            elif component_type == "AudioSourceComponent" and version >= 3:
+                component = AudioSourceComponent(
+                    sound_path=component_raw.get("sound_path", ""),
+                    volume=cls._number(component_raw.get("volume", 1.0), "volume audio"),
+                    loop=component_raw.get("loop", False),
+                    spatial=component_raw.get("spatial", True),
+                    min_distance=cls._number(component_raw.get("min_distance", 1.0), "distance audio minimale"),
+                    max_distance=cls._number(component_raw.get("max_distance", 20.0), "distance audio maximale"),
+                    bus=component_raw.get("bus", "SFX"),
+                    echo_amount=cls._number(component_raw.get("echo_amount", 0.0), "quantité d'écho"),
+                    echo_delay_ms=component_raw.get("echo_delay_ms", 180),
                 )
             else:
                 raise ValueError(f"Type de composant non pris en charge : {component_type!r}")
