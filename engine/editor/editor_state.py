@@ -25,6 +25,11 @@ class EditorState:
         self.snap_scale = 0.1
         self.shadows_enabled = True
         self.point_shadows_enabled = True
+        self.environment_enabled = True
+        self.environment_intensity = 0.35
+        self.environment_path = ""
+        self.environment_status = "Environnement procédural actif"
+        self.environment_reload_requested = False
 
     @property
     def selected(self) -> GameObject | None:
@@ -80,6 +85,18 @@ class EditorState:
 
     def set_point_shadows_enabled(self, enabled: bool) -> None:
         self.point_shadows_enabled = bool(enabled)
+
+    def set_environment_enabled(self, enabled: bool) -> None:
+        self.environment_enabled = bool(enabled)
+
+    def set_environment_intensity(self, intensity: float) -> None:
+        value = float(intensity)
+        if not 0.0 <= value <= 5.0:
+            raise ValueError("L'intensité de l'environnement doit être entre 0 et 5.")
+        self.environment_intensity = value
+
+    def request_environment_reload(self) -> None:
+        self.environment_reload_requested = True
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
         """Ajuste l'objet principal ; les autres restent sélectionnés."""
