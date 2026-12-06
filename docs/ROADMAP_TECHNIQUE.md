@@ -1,4 +1,4 @@
-# HORROR ENGINE — Roadmap technique après l'étape 23
+# HORROR ENGINE — Roadmap technique après l'étape 26
 
 Ce document transforme les limites connues des étapes 1 à 23 en lots de développement vérifiables. Une fonctionnalité n'est considérée terminée qu'après tests automatisés, validation dans l'éditeur et vérification sur une machine cible lorsque le GPU, l'audio ou Windows sont concernés.
 
