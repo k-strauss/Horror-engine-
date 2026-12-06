@@ -15,9 +15,10 @@ from .game_object import GameObject
 from .scene import Scene
 from .lights import DirectionalLightComponent, PointLightComponent
 from .audio import AudioSourceComponent
+from engine.physics import BoxColliderComponent, RigidBodyComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 3
+_VERSION = 4
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -27,7 +28,7 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    Version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
     maillages, matériaux PBR et lumières. Les versions 1 et 2 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
@@ -105,6 +106,26 @@ class SceneSerializer:
                     "bus": component.bus,
                     "echo_amount": component.echo_amount,
                     "echo_delay_ms": component.echo_delay_ms,
+                })
+            elif isinstance(component, BoxColliderComponent):
+                components.append({
+                    "type": "BoxColliderComponent",
+                    "enabled": bool(component.enabled),
+                    "size": cls._vector(component.size),
+                    "offset": cls._vector(component.offset),
+                    "is_trigger": component.is_trigger,
+                })
+            elif isinstance(component, RigidBodyComponent):
+                components.append({
+                    "type": "RigidBodyComponent",
+                    "enabled": bool(component.enabled),
+                    "mass": component.mass,
+                    "use_gravity": component.use_gravity,
+                    "is_kinematic": component.is_kinematic,
+                    "restitution": component.restitution,
+                    "friction": component.friction,
+                    "linear_damping": component.linear_damping,
+                    "velocity": cls._vector(component.velocity),
                 })
             else:
                 raise TypeError(
@@ -278,6 +299,29 @@ class SceneSerializer:
                     echo_amount=cls._number(component_raw.get("echo_amount", 0.0), "quantité d'écho"),
                     echo_delay_ms=component_raw.get("echo_delay_ms", 180),
                 )
+            elif component_type == "BoxColliderComponent" and version >= 4:
+                trigger = component_raw.get("is_trigger", False)
+                if not isinstance(trigger, bool):
+                    raise ValueError("is_trigger doit être booléen.")
+                component = BoxColliderComponent(
+                    cls._read_vector(component_raw.get("size", [1, 1, 1]), "taille collider"),
+                    offset=cls._read_vector(component_raw.get("offset", [0, 0, 0]), "décalage collider"),
+                    is_trigger=trigger,
+                )
+            elif component_type == "RigidBodyComponent" and version >= 4:
+                use_gravity = component_raw.get("use_gravity", True)
+                is_kinematic = component_raw.get("is_kinematic", False)
+                if not isinstance(use_gravity, bool) or not isinstance(is_kinematic, bool):
+                    raise ValueError("Les options du corps rigide doivent être booléennes.")
+                component = RigidBodyComponent(
+                    mass=cls._number(component_raw.get("mass", 1.0), "masse"),
+                    use_gravity=use_gravity,
+                    is_kinematic=is_kinematic,
+                    restitution=cls._number(component_raw.get("restitution", 0.05), "restitution"),
+                    friction=cls._number(component_raw.get("friction", 0.6), "frottement"),
+                    linear_damping=cls._number(component_raw.get("linear_damping", 0.02), "amortissement"),
+                    velocity=cls._read_vector(component_raw.get("velocity", [0, 0, 0]), "vitesse"),
+                )
             else:
                 raise ValueError(f"Type de composant non pris en charge : {component_type!r}")
             component.enabled = enabled
@@ -296,7 +340,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
