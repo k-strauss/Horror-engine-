@@ -3,6 +3,7 @@ import unittest
 
 from engine.math import Matrix4, Vector3
 from engine.renderer.shadows import directional_shadow_matrix
+from engine.renderer import MeshRenderer
 
 
 class DirectionalShadowMatrixTests(unittest.TestCase):
@@ -16,11 +17,19 @@ class DirectionalShadowMatrixTests(unittest.TestCase):
         matrix = directional_shadow_matrix(Vector3(0, -1, 0), extent=20.0)
         self.assertTrue(all(abs(value) < 1e6 for row in matrix.rows for value in row))
 
+    def test_renderer_exposes_enabled_dynamic_shadow_defaults(self):
+        renderer = MeshRenderer()
+        self.assertTrue(renderer.shadows_enabled)
+        self.assertEqual(renderer.shadow_resolution, 2048)
+        self.assertFalse(renderer.initialized)
+
     def test_invalid_direction_target_and_extent_are_rejected(self):
         with self.assertRaises(ValueError):
             directional_shadow_matrix(Vector3.ZERO)
         with self.assertRaises(ValueError):
             directional_shadow_matrix(Vector3(float("nan"), 0, 0))
+        with self.assertRaises(ValueError):
+            directional_shadow_matrix(Vector3(1e308, 1e308, 1e308))
         with self.assertRaises(ValueError):
             directional_shadow_matrix(Vector3(0, -1, 0), target=Vector3(float("inf"), 0, 0))
         with self.assertRaises(ValueError):
