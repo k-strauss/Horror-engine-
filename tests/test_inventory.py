@@ -1,8 +1,12 @@
 """Tests de l'inventaire, des objets ramassables et des portes verrouillées."""
 import unittest
+from types import SimpleNamespace
 from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 from engine.gameplay.components import InteractableComponent
 from engine.scene import GameObject
+from engine.gameplay.components import PlayerControllerComponent
+from engine.gameplay.system import PlayerControllerSystem
+from engine.math import Vector3
 
 class InventoryTests(unittest.TestCase):
     def test_stack_and_slot_limits(self):
@@ -36,6 +40,26 @@ class InventoryTests(unittest.TestCase):
         door=GameObject("Porte"); inter=door.add_component(InteractableComponent())
         self.assertEqual(lock.interact(inv,inter),"La serrure s'ouvre.")
         self.assertEqual(inv.count("key"),0)
+
+    def test_player_controller_picks_up_item_and_keeps_partial_remainder(self):
+        class FakePhysics:
+            def __init__(self, target): self.target=target
+            def raycast(self, *args, **kwargs): return SimpleNamespace(game_object=self.target, distance=1.0)
+        player=GameObject("Joueur")
+        inventory=player.add_component(InventoryComponent(max_slots=1,stack_limit=2))
+        pickup_obj=GameObject("Clé"); pickup=pickup_obj.add_component(ItemPickupComponent("key","Clé",3))
+        controller=PlayerControllerSystem.__new__(PlayerControllerSystem)
+        controller.play_mode=True; controller.player=player
+        controller.controller=PlayerControllerComponent(); controller.inventory=inventory
+        controller.camera=SimpleNamespace(position=Vector3.ZERO,forward=Vector3.FORWARD)
+        controller.physics_system=FakePhysics(pickup_obj); controller.last_interaction=""
+        self.assertTrue(controller.interact())
+        self.assertEqual(inventory.count("key"),2)
+        self.assertEqual(pickup.quantity,1)
+        self.assertTrue(pickup_obj.active)
+        self.assertFalse(controller.interact())
+        self.assertEqual(pickup.quantity,1)
+
     def test_pickup_validation(self):
         pickup=ItemPickupComponent("key","Clé",2)
         self.assertEqual(pickup.quantity,2)
