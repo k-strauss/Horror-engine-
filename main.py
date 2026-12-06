@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from engine.core import Engine, EngineConfig
 from engine.audio import AudioSystem
-from engine.physics import PhysicsSystem
+from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
 from engine.core.engine import configure_logging
 from engine.editor import EditorState, EditorUISystem, ViewportSystem
 from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_sphere
@@ -15,9 +15,12 @@ def create_demo_scene() -> Scene:
     scene = Scene("Scène de démonstration")
     floor = GameObject("Sol", Transform(position=Vector3(0, -0.8, 0)))
     floor.add_component(MeshComponent(create_plane(20.0)))
+    floor.add_component(BoxColliderComponent(Vector3(20.0, 0.2, 20.0)))
     scene.add_object(floor)
-    cube = GameObject("Cube")
+    cube = GameObject("Cube", Transform(position=Vector3(0, 2.0, 0)))
     cube.add_component(MeshComponent(create_cube(1.5)))
+    cube.add_component(BoxColliderComponent(Vector3(1.5, 1.5, 1.5)))
+    cube.add_component(RigidBodyComponent(mass=2.0, restitution=0.18))
     scene.add_object(cube)
     sphere = GameObject("Sphère", Transform(position=Vector3(2.2, 0, 0)))
     sphere.add_component(MeshComponent(create_uv_sphere(0.75, 24, 16)))
