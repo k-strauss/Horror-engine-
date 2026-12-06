@@ -86,7 +86,7 @@ class SceneSerializationTests(unittest.TestCase):
         root.add_child(child)
         scene.add_object(root)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 4)
+        self.assertEqual(data["version"], 5)
         restored = SceneSerializer.from_dict(data)
         restored_source = restored.find_by_name("Couloir")[0].get_component(AudioSourceComponent)
         self.assertEqual(restored_source.sound_path, source.sound_path)
