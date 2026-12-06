@@ -6,5 +6,6 @@ from .scene_system import SceneSystem
 from .serialization import SceneSerializer
 from .lights import DirectionalLightComponent, PointLightComponent
 from .audio import AudioSourceComponent
+from engine.physics import BoxColliderComponent, RigidBodyComponent
 
-__all__ = ["AudioSourceComponent", "Component", "DirectionalLightComponent", "GameObject", "PointLightComponent", "Scene", "SceneSerializer", "SceneSystem"]
+__all__ = ["BoxColliderComponent", "RigidBodyComponent", "AudioSourceComponent", "Component", "DirectionalLightComponent", "GameObject", "PointLightComponent", "Scene", "SceneSerializer", "SceneSystem"]
