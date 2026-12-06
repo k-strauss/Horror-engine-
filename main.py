@@ -60,7 +60,7 @@ def main() -> int:
         player_system=PlayerControllerSystem(scene_system,physics_system,viewport); engine.register_system(player_system)
         ai_system=MonsterAISystem(scene_system,physics_system); player_system.noise_reporter=ai_system.report_noise
         engine.register_system(ai_system)
-        engine.register_system(HorrorDirectorSystem(scene_system, ai_system))
+        engine.register_system(HorrorDirectorSystem(scene_system, ai_system, renderer=viewport.renderer))
         audio_system=AudioSystem(scene_system,listener_provider=lambda:viewport.camera); engine.register_system(audio_system)
         engine.register_system(viewport)
         engine.register_system(EditorUISystem(scene_system,editor_state,audio_system=audio_system,physics_system=physics_system,player_system=player_system,ai_system=ai_system))
