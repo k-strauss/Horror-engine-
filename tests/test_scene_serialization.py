@@ -7,7 +7,7 @@ from pathlib import Path
 from engine.geometry import MeshComponent, create_cube, create_plane
 from engine.material import Material
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import DirectionalLightComponent, GameObject, PointLightComponent, Scene
+from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, Scene
 from engine.scene.serialization import SceneSerializer
 
 
@@ -71,6 +71,36 @@ class SceneSerializationTests(unittest.TestCase):
         self.assertEqual(restored_material, material)
         self.assertEqual(restored.find_by_name("Lampe")[0].get_component(PointLightComponent).range, 14.0)
         self.assertEqual(restored.find_by_name("Lune")[0].get_component(DirectionalLightComponent).color, (0.4, 0.5, 0.8))
+
+    def test_audio_source_round_trip_and_nested_audio_component(self):
+        scene = Scene("Audio")
+        root = GameObject("Couloir")
+        source = AudioSourceComponent(
+            "assets/audio/ambiance.wav", volume=0.65, loop=True, spatial=True,
+            min_distance=2.0, max_distance=32.0, bus="AMBIANCE",
+            echo_amount=0.35, echo_delay_ms=240,
+        )
+        root.add_component(source)
+        child = GameObject("Haut-parleur")
+        child.add_component(AudioSourceComponent("assets/audio/porte.wav", spatial=False))
+        root.add_child(child)
+        scene.add_object(root)
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 3)
+        restored = SceneSerializer.from_dict(data)
+        restored_source = restored.find_by_name("Couloir")[0].get_component(AudioSourceComponent)
+        self.assertEqual(restored_source.sound_path, source.sound_path)
+        self.assertEqual(restored_source.volume, 0.65)
+        self.assertTrue(restored_source.loop)
+        self.assertEqual(restored_source.bus, "AMBIANCE")
+        self.assertEqual(restored_source.echo_delay_ms, 240)
+        self.assertFalse(restored.find_by_name("Haut-parleur")[0].get_component(AudioSourceComponent).spatial)
+
+    def test_version_two_scenes_remain_supported(self):
+        data = SceneSerializer.to_dict(self.make_scene())
+        data["version"] = 2
+        loaded = SceneSerializer.from_dict(data)
+        self.assertEqual(loaded.name, "Laboratoire abandonné")
 
     def test_version_one_scenes_load_with_default_material(self):
         data = SceneSerializer.to_dict(self.make_scene())
