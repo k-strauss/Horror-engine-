@@ -40,11 +40,10 @@ def _part(
 
 
 def create_editor_object(kind: str, index: int = 1) -> GameObject:
-    """Construit un objet ou prefab de base ; les éléments spéciaux sont visuels.
+    """Construit un objet ou prefab de base prêt à ajouter à une scène.
 
-    Les repères Lumière et Caméra ne sont pas encore des sources lumineuses
-    ni des caméras de jeu fonctionnelles : leurs composants dédiés arriveront
-    avec les systèmes de rendu et de gameplay.
+    Les lumières ponctuelles et directionnelles possèdent leurs composants
+    fonctionnels. La caméra reste un repère visuel jusqu'à l'étape caméra de jeu.
     """
     if kind not in OBJECT_TYPES:
         raise ValueError(f"Type d'objet inconnu : {kind!r}")
