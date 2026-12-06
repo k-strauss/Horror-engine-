@@ -28,13 +28,29 @@ class InventoryComponent(Component):
 
     def __init__(self, max_slots=12, stack_limit=99):
         super().__init__()
-        self.max_slots = _quantity(max_slots, "Emplacements", 256)
-        self.stack_limit = _quantity(stack_limit, "Taille de pile", 999)
+        self._max_slots = _quantity(max_slots, "Emplacements", 256)
+        self._stack_limit = _quantity(stack_limit, "Taille de pile", 999)
         self.items: dict[str, int] = {}
 
     @property
+    def max_slots(self):
+        return self._max_slots
+
+    @max_slots.setter
+    def max_slots(self, value):
+        self.set_limits(max_slots=value)
+
+    @property
+    def stack_limit(self):
+        return self._stack_limit
+
+    @stack_limit.setter
+    def stack_limit(self, value):
+        self.set_limits(stack_limit=value)
+
+    @property
     def used_slots(self) -> int:
-        return sum((amount + self.stack_limit - 1) // self.stack_limit
+        return sum((amount + self._stack_limit - 1) // self._stack_limit
                    for amount in self.items.values())
 
     @property
@@ -48,7 +64,7 @@ class InventoryComponent(Component):
         used = sum((amount + stack - 1) // stack for amount in self.items.values())
         if used > slots:
             raise ValueError("Les nouvelles limites ne peuvent pas rendre l'inventaire existant invalide.")
-        self.max_slots, self.stack_limit = slots, stack
+        self._max_slots, self._stack_limit = slots, stack
 
     def validate(self) -> None:
         """Vérifie l'intégrité de l'état, y compris après une modification externe."""
@@ -75,8 +91,8 @@ class InventoryComponent(Component):
         current = self.items.get(key, 0)
         free_slots = max(0, self.max_slots - self.used_slots)
         remainder = current % self.stack_limit
-        room_in_last_stack = self.stack_limit - remainder if current and remainder else 0
-        capacity = room_in_last_stack + free_slots * self.stack_limit
+        room_in_last_stack = self._stack_limit - remainder if current and remainder else 0
+        capacity = room_in_last_stack + free_slots * self._stack_limit
         added = min(quantity, capacity)
         if added:
             self.items[key] = current + added
