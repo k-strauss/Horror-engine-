@@ -1,3 +1,4 @@
+import math
 import unittest
 
 from engine.gameplay.navigation import NavigationGrid
@@ -6,6 +7,10 @@ from engine.math import Vector3
 
 
 class NativeNavigationAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.start = Vector3(0.5, 0, 1.5)
+        self.goal = Vector3(4.5, 0, 1.5)
+
     def test_path_avoids_blocked_cells(self):
         grid = NavigationGrid(width=8, depth=8)
         grid.set_blocked(3, 3)
@@ -18,6 +23,29 @@ class NativeNavigationAdapterTests(unittest.TestCase):
         grid = NavigationGrid(width=4, depth=4, blocked_cells={(0, 0), (3, 3)})
         self.assertEqual(grid.find_path(Vector3(0.5, 0, 0.5), Vector3(2.5, 0, 2.5)), [])
         self.assertEqual(grid.find_path(Vector3(1.5, 0, 1.5), Vector3(3.5, 0, 3.5)), [])
+
+    def test_weighted_terrain_selects_lower_cost_detour(self):
+        grid = NavigationGrid(width=5, depth=3)
+        for x in range(1, 4):
+            grid.set_cost(x, 1, 20)
+        path = grid.find_path(self.start, self.goal)
+        self.assertTrue(path)
+        self.assertTrue(all(grid.world_to_cell(point)[1] != 1 for point in path))
+
+    def test_diagonal_and_corner_cutting_options(self):
+        grid = NavigationGrid(width=3, depth=3, blocked_cells={(1, 0), (0, 1)})
+        self.assertEqual(grid.find_path(Vector3(.5, 0, .5), Vector3(1.5, 0, 1.5),
+                                        allow_diagonal=True), [])
+        path = grid.find_path(Vector3(.5, 0, .5), Vector3(1.5, 0, 1.5),
+                              allow_diagonal=True, prevent_corner_cutting=False)
+        self.assertEqual(len(path), 1)
+
+    def test_invalid_costs_are_rejected(self):
+        grid = NavigationGrid(width=3, depth=3)
+        with self.assertRaises(ValueError):
+            grid.set_cost(1, 1, 0.5)
+        with self.assertRaises(ValueError):
+            grid.set_cost(1, 1, float("nan"))
 
     def test_native_backend_is_optional(self):
         self.assertIsInstance(available(), bool)
