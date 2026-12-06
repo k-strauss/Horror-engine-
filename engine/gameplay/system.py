@@ -115,7 +115,7 @@ class PlayerControllerSystem(EngineSystem):
             return False
         hit = self.physics_system.raycast(
             self.camera.position, self.camera.forward, self.controller.interaction_distance,
-            ignore_object=self.player,
+            include_triggers=True, ignore_object=self.player,
         )
         if hit is None:
             self.last_interaction = "Rien à portée."
