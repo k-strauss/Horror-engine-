@@ -30,7 +30,9 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 18 : pipeline HDR avec framebuffer couleur/profondeur redimensionnable, extraction des hautes lumières, bloom flouté en deux passes, composition tonemappée, brouillard volumétrique ray-marché avec profondeur et réglages dans l'éditeur.
 - [x] Étape 19 : système audio Pygame, sources audio 2D/3D, atténuation et panoramique stéréo, boucles d'ambiance, bus SFX/AMBIANCE/MUSIC, musique, lecture ponctuelle, écho PCM WAV, inspecteur et sauvegarde audio (format introduit en JSON v3, conservé depuis en v4).
 - [x] Étape 20 : physique 3D à pas fixe, gravité, corps rigides dynamiques/cinématiques, colliders AABB, collisions, impulsions, rebond, frottement simplifié, déclencheurs, raycasts et inspecteur physique ; scènes JSON v4 compatibles v1/v2/v3.
-- [x] Étape 21 : mode de jeu FPS, caméra première personne, déplacements AZERTY/QWERTY, sprint, saut, capture souris, raycast d'interaction, portes ouvrables, objets activables, HUD et sauvegarde JSON v5 compatible v1 à v4.\n- [x] Étape 22 : IA des monstres (patrouille, suspicion, recherche, poursuite, attaque), perception visuelle, audition, santé, navigation A* sur grille XZ et sauvegarde JSON v6.\n- [x] Étape 23 : inventaire à emplacements et piles, objets ramassables, clés, portes verrouillées, consommation optionnelle des clés, inspecteur et sauvegarde JSON v7 compatible v1 à v6.
+- [x] Étape 21 : mode de jeu FPS, caméra première personne, déplacements AZERTY/QWERTY, sprint, saut, capture souris, raycast d'interaction, portes ouvrables, objets activables, HUD et sauvegarde JSON v5 compatible v1 à v4.
+- [x] Étape 22 : IA des monstres (patrouille, suspicion, recherche, poursuite, attaque), perception visuelle, audition, santé, navigation A* sur grille XZ et sauvegarde JSON v6.
+- [x] Étape 23 : inventaire à emplacements et piles, objets ramassables, clés, portes verrouillées, consommation optionnelle des clés, inspecteur et sauvegarde JSON v7 compatible v1 à v6.
 
 ### Conversations suivantes
 
@@ -80,7 +82,19 @@ La sélection 3D utilise les boîtes englobantes des maillages. Les objets séle
 
 Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v7 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV), composants de lumières, audio, physique et gameplay (joueur/interactions, IA monstres, santé, inventaires, objets ramassables et serrures. Les anciennes scènes v1 à v6 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
 
-## Étape 22 — IA des monstres et navigation\n\n- Ajouter un composant **IA de monstre** depuis l'Inspecteur, puis régler les vitesses, la portée de vue, le champ de vision, l'ouïe et la portée d'attaque.\n- Ajouter un composant **Points de vie** au joueur et aux ennemis. Les attaques diminuent la santé et respectent un délai de récupération.\n- États IA : patrouille, suspicion, recherche, poursuite et attaque. La perception visuelle utilise un champ de vision et un raycast pour vérifier les obstacles.\n- Les bruits peuvent être envoyés avec `MonsterAISystem.report_noise(position, loudness)` ; le contrôleur FPS signale automatiquement les déplacements à pied et en sprint.\n- `NavigationGrid` fournit une grille XZ et une recherche A* à quatre directions. Pour l'utiliser, créer une grille et la passer à `MonsterAISystem(..., navigation_grid=grille)`, puis marquer les cellules d'obstacles avec `set_blocked(x, z)`. Sans grille, le monstre se déplace directement vers sa cible.\n- Les paramètres IA et les points de vie sont sauvegardés dans les scènes JSON v6 ; les versions v1 à v5 restent lisibles.\n- Limites actuelles : navigation A* sur grille configurée manuellement (pas de génération automatique depuis les meshes), pas de navigation multi-étages ni d'escalier/pente, pas de comportement de groupe, pas d'animation ou d'attaque visuelle, pas de système de mort/respawn, dégâts abstraits via HealthComponent.\n\nDocumentation : [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md).\n\n## Audio et ambiance
+## Étape 22 — IA des monstres et navigation
+
+- Ajouter un composant **IA de monstre** depuis l'Inspecteur, puis régler les vitesses, la portée de vue, le champ de vision, l'ouïe et la portée d'attaque.
+- Ajouter un composant **Points de vie** au joueur et aux ennemis. Les attaques diminuent la santé et respectent un délai de récupération.
+- États IA : patrouille, suspicion, recherche, poursuite et attaque. La perception visuelle utilise un champ de vision et un raycast pour vérifier les obstacles.
+- Les bruits peuvent être envoyés avec `MonsterAISystem.report_noise(position, loudness)` ; le contrôleur FPS signale automatiquement les déplacements à pied et en sprint.
+- `NavigationGrid` fournit une grille XZ et une recherche A* à quatre directions. Pour l'utiliser, créer une grille et la passer à `MonsterAISystem(..., navigation_grid=grille)`, puis marquer les cellules d'obstacles avec `set_blocked(x, z)`. Sans grille, le monstre se déplace directement vers sa cible.
+- Les paramètres IA et les points de vie sont sauvegardés dans les scènes JSON v6 ; les versions v1 à v5 restent lisibles. Depuis l'étape 23, le format JSON v7 conserve également l'inventaire, les objets ramassables et les verrous ; les versions v1 à v6 restent lisibles.
+- Limites actuelles : navigation A* sur grille configurée manuellement (pas de génération automatique depuis les meshes), pas de navigation multi-étages ni d'escalier/pente, pas de comportement de groupe, pas d'animation ou d'attaque visuelle, pas de système de mort/respawn, dégâts abstraits via HealthComponent.
+
+Documentation : [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md).
+
+## Audio et ambiance
 
 - **Sources audio** : sélectionner un objet, puis utiliser « Ajouter une source audio » dans l'Inspecteur. Indiquer un chemin de fichier audio (WAV, OGG ou MP3 selon les codecs SDL_mixer disponibles).
 - **Audio 3D** : la source suit la position monde de son objet ; le volume diminue avec la distance et le son est panoramiqué à gauche/droite par rapport à la caméra de l'éditeur.
@@ -90,7 +104,7 @@ Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, 
 - **Écho WAV** : régler « Écho WAV » sur une source pour ajouter des répétitions simples à un fichier WAV PCM 16 bits stéréo 44,1 kHz. Les autres formats sont lus normalement sans ce traitement.
 - **API** : `AudioSystem.play_one_shot(path, volume, position)`, `AudioSystem.play_music(path, volume, loops)` et `AudioSystem.stop_music()`.
 - **Périphérique absent** : le moteur continue sans audio et affiche un avertissement au lieu de planter.
-- **Sauvegarde** : les chemins, volumes, boucles, distances, bus et réglages d'écho des sources audio sont conservés dans le format de scène JSON v4. Les formats v1, v2, v3 et v4 restent lisibles.
+- **Sauvegarde** : les chemins, volumes, boucles, distances, bus et réglages d'écho des sources audio sont conservés dans le format de scène JSON v7. Les formats v1 à v6 restent lisibles.
 
 L'écho est un effet de répétition simple, pas une réverbération de pièce par convolution. Le système ne comporte pas encore de zones acoustiques, d'occlusion par les murs, de HRTF binaural ou de propagation acoustique physique. Les chemins relatifs sont résolus depuis le dossier de travail courant.
 
@@ -155,7 +169,9 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 18 — Pipeline HDR, bloom et brouillard volumétrique](docs/ETAPE_18_PIPELINE_HDR_BLOOM_VOLUMETRIQUE.md)
 - [Étape 19 — Système audio et spatialisation 3D](docs/ETAPE_19_SYSTEME_AUDIO_3D.md)
 - [Étape 20 — Physique 3D](docs/ETAPE_20_PHYSIQUE_3D.md)
-- [Étape 21 — Joueur et interactions](docs/ETAPE_21_JOUEUR_INTERACTIONS.md)\n- [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md)\n- [Étape 23 — Inventaire, clés et portes verrouillées](docs/ETAPE_23_INVENTAIRE_CLES_PORTES.md)
+- [Étape 21 — Joueur et interactions](docs/ETAPE_21_JOUEUR_INTERACTIONS.md)
+- [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md)
+- [Étape 23 — Inventaire, clés et portes verrouillées](docs/ETAPE_23_INVENTAIRE_CLES_PORTES.md)
 
 ## Structure actuelle
 
@@ -168,7 +184,10 @@ HORROR-ENGINE/
 │   ├── editor/
 │   ├── renderer/
 │   ├── physics/
-│   ├── gameplay/\n│   │   ├── ai_components.py\n│   │   ├── ai_system.py\n│   │   └── navigation.py
+│   ├── gameplay/
+│   │   ├── ai_components.py
+│   │   ├── ai_system.py
+│   │   └── navigation.py
 │   ├── material.py
 │   ├── geometry/
 │   ├── math/
