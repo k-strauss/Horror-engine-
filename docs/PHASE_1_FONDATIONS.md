@@ -11,7 +11,7 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 | Boucle moteur, événements, systèmes et métriques | Présent | Validation OpenGL réelle sur plusieurs GPU |
 | Mathématiques 3D, transforms et hiérarchie | Présent | Tests de scènes complexes et performances |
 | Éditeur, viewport, sélection, inspecteur et gizmos | Présent | Ergonomie et validation Windows manuelle |
-| Sérialisation de scènes versionnée v1–v8 | Présent | Migrations supplémentaires et tests de charge |
+| Sérialisation de scènes versionnée v1–v9 | Présent | Migrations supplémentaires et tests de charge |
 | Géométrie procédurale et matériaux | Présent | Import de formats 3D externes |
 | Rendu OpenGL, éclairage, ombres et post-traitement | Présent | PBR/IBL encore simplifiés, validation visuelle GPU |
 | Audio 3D et effets | Présent | Occlusion et acoustique avancée non incluses |
@@ -40,7 +40,9 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 - Empreinte SHA-256, taille et date de modification pour détecter les changements.
 - Import avec copie atomique et refus d'écrasement.
 - Import glTF 2.0 / GLB v2 : buffers, positions, normales, UV0, indices et principaux facteurs PBR.
-- GUID d'asset persistés sur les MeshComponent et dans les scènes.
+- GUID d'asset persistés sur les MeshComponent et dans les scènes, avec index source/primitive pour les modèles multi-primitives.
+- Résolution des GUID à l'ouverture du projet et rechargement de la géométrie depuis Assets.
+- Cache mémoire borné, indexé par GUID et SHA-256 ; une modification du fichier source entraîne un nouvel import au prochain scan/résolution.
 - Import depuis l'éditeur avec création des objets dans la scène active.
 - Copie contrôlée des buffers et images externes référencés par les fichiers glTF/GLB, en conservant les chemins relatifs et en refusant les URI sortant du dossier source.
 - Validation des chemins pour empêcher les sorties du dossier projet.
@@ -48,13 +50,13 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 
 ## Validation automatisée
 
-Les tests couvrent création/ouverture de projets, manifestes corrompus ou incompatibles, traversée de chemins, indexation, GUID stables, empreintes, import et base d'assets corrompue. Ils sont exécutés par le job Python de la CI via unittest discover.
+Les tests couvrent création/ouverture de projets, manifestes corrompus ou incompatibles, traversée de chemins, indexation, GUID stables, empreintes, import glTF/GLB, résolution de références, invalidation par SHA-256 et base d'assets corrompue. Ils sont exécutés par le job Python de la CI via unittest discover.
 
 ## Travail restant avant de qualifier la phase de « prête production »
 
-1. Résoudre les GUID à l'ouverture des scènes pour recharger les sources depuis Assets (la géométrie reste actuellement intégrée au JSON en plus du GUID).
+1. Remplacer progressivement la géométrie embarquée dans le JSON par des références GUID seules, avec migration et stratégie de secours pour les scènes anciennes.
 2. Étendre l'import glTF aux nœuds/transforms, skins, animations, tangentes, morph targets, images bufferView et extensions ; ajouter import FBX/HDR/EXR.
-3. Mettre en place le cache de conversion, déduplication par empreinte et rechargement à chaud ; le scan est synchrone et devra être déporté pour les gros projets.
+3. Ajouter un cache persistant de conversion, déduplication physique des fichiers importés et rechargement asynchrone ; le cache actuel est mémoire et le scan reste synchrone.
 4. Intégrer un ECS si les profils et les besoins du gameplay le justifient ; l'architecture actuelle est fondée sur GameObject/Component et ne doit pas être présentée comme un ECS natif.
 5. Valider le rendu, l'audio, les contrôleurs et les performances sur machines Windows et GPU réels.
 6. Produire des scènes de référence et mesurer CPU/GPU/mémoire avant toute optimisation.
