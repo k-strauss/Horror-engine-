@@ -50,13 +50,16 @@ class SceneSerializationTests(unittest.TestCase):
     def test_mesh_asset_guid_round_trip_and_validation(self):
         scene = Scene("Asset GUID")
         obj = GameObject("Mur")
-        obj.add_component(MeshComponent(create_cube(), asset_guid="00000000-0000-0000-0000-000000000001"))
+        obj.add_component(MeshComponent(create_cube(), asset_guid="00000000-0000-0000-0000-000000000001", source_mesh_index=2, primitive_index=1))
         scene.add_object(obj)
         data = SceneSerializer.to_dict(scene)
         component = data["scene"]["objects"][0]["components"][0]
         self.assertEqual(component["asset_guid"], "00000000-0000-0000-0000-000000000001")
+        self.assertEqual((component["source_mesh_index"], component["primitive_index"]), (2, 1))
         restored = SceneSerializer.from_dict(data)
-        self.assertEqual(restored.find_by_name("Mur")[0].get_component(MeshComponent).asset_guid, "00000000-0000-0000-0000-000000000001")
+        restored_component = restored.find_by_name("Mur")[0].get_component(MeshComponent)
+        self.assertEqual(restored_component.asset_guid, "00000000-0000-0000-0000-000000000001")
+        self.assertEqual((restored_component.source_mesh_index, restored_component.primitive_index), (2, 1))
         component["asset_guid"] = "../outside"
         with self.assertRaises(ValueError):
             SceneSerializer.from_dict(data)
