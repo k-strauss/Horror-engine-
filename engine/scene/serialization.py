@@ -9,12 +9,14 @@ import tempfile
 from typing import Any
 
 from engine.geometry import MeshComponent, MeshData
+from engine.material import Material
 from engine.math import Quaternion, Transform, Vector3
 from .game_object import GameObject
 from .scene import Scene
+from .lights import DirectionalLightComponent, PointLightComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 1
+_VERSION = 2
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -65,6 +67,30 @@ class SceneSerializer:
                     "type": "MeshComponent",
                     "enabled": bool(component.enabled),
                     "mesh": cls._encode_mesh(component.mesh),
+                    "material": {
+                        "base_color": list(component.material.base_color),
+                        "metallic": component.material.metallic,
+                        "roughness": component.material.roughness,
+                        "emissive": list(component.material.emissive),
+                        "texture_path": component.material.texture_path,
+                        "uv_tiling": list(component.material.uv_tiling),
+                    },
+                })
+            elif isinstance(component, DirectionalLightComponent):
+                components.append({
+                    "type": "DirectionalLightComponent",
+                    "enabled": bool(component.enabled),
+                    "direction": cls._vector(component.direction),
+                    "color": list(component.color),
+                    "intensity": component.intensity,
+                })
+            elif isinstance(component, PointLightComponent):
+                components.append({
+                    "type": "PointLightComponent",
+                    "enabled": bool(component.enabled),
+                    "color": list(component.color),
+                    "intensity": component.intensity,
+                    "range": component.range,
                 })
             else:
                 raise TypeError(
@@ -190,12 +216,44 @@ class SceneSerializer:
             raise ValueError("Les composants doivent être une liste.")
         for component_data in components:
             component_raw = cls._require_mapping(component_data, "composant")
-            if component_raw.get("type") != "MeshComponent":
-                raise ValueError(f"Type de composant non pris en charge : {component_raw.get('type')!r}")
+            component_type = component_raw.get("type")
             enabled = component_raw.get("enabled", True)
             if not isinstance(enabled, bool):
                 raise ValueError("L'état enabled du composant doit être booléen.")
-            component = MeshComponent(cls._read_mesh(component_raw.get("mesh")))
+            if component_type == "MeshComponent":
+                material_raw = component_raw.get("material", {})
+                material_raw = cls._require_mapping(material_raw, "material")
+                base_color = material_raw.get("base_color", [0.72, 0.76, 0.82])
+                emissive = material_raw.get("emissive", [0.0, 0.0, 0.0])
+                uv_tiling = material_raw.get("uv_tiling", [1.0, 1.0])
+                if not isinstance(base_color, list) or not isinstance(emissive, list) or not isinstance(uv_tiling, list):
+                    raise ValueError("Les couleurs et le tiling du matériau doivent être des listes.")
+                texture_path = material_raw.get("texture_path")
+                if texture_path is not None and not isinstance(texture_path, str):
+                    raise ValueError("Le chemin de texture doit être une chaîne ou null.")
+                material = Material(
+                    tuple(cls._number(v, "couleur matériau") for v in base_color),
+                    cls._number(material_raw.get("metallic", 0.0), "métallique"),
+                    cls._number(material_raw.get("roughness", 0.72), "rugosité"),
+                    tuple(cls._number(v, "émission matériau") for v in emissive),
+                    texture_path,
+                    tuple(cls._number(v, "tiling UV") for v in uv_tiling),
+                )
+                component = MeshComponent(cls._read_mesh(component_raw.get("mesh")), material)
+            elif component_type == "DirectionalLightComponent":
+                component = DirectionalLightComponent(
+                    cls._read_vector(component_raw.get("direction"), "direction de lumière"),
+                    tuple(cls._number(v, "couleur lumière") for v in component_raw.get("color", [1, 1, 1])),
+                    cls._number(component_raw.get("intensity", 2.0), "intensité lumière"),
+                )
+            elif component_type == "PointLightComponent":
+                component = PointLightComponent(
+                    tuple(cls._number(v, "couleur lumière") for v in component_raw.get("color", [1, 1, 1])),
+                    cls._number(component_raw.get("intensity", 8.0), "intensité lumière"),
+                    cls._number(component_raw.get("range", 8.0), "portée lumière"),
+                )
+            else:
+                raise ValueError(f"Type de composant non pris en charge : {component_type!r}")
             component.enabled = enabled
             obj.add_component(component)
 
@@ -212,7 +270,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version != _VERSION:
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
