@@ -312,6 +312,12 @@ class ViewportSystem(EngineSystem):
             collect_shadow_branch(root)
         if self.state.shadows_enabled:
             self.renderer.render_shadow_map(shadow_instances, light_space, (width, height))
+        point_shadow_position = point_lights[0][0] if point_lights else None
+        point_shadow_far_plane = point_lights[0][3] if point_lights else None
+        if self.state.shadows_enabled and self.state.point_shadows_enabled and point_lights:
+            self.renderer.render_point_shadow_map(
+                shadow_instances, point_shadow_position, point_shadow_far_plane, (width, height)
+            )
         self.renderer.render_grid(view, projection)
 
         def draw_branch(game_object) -> None:
@@ -330,6 +336,12 @@ class ViewportSystem(EngineSystem):
                     point_lights=point_lights,
                     light_space=light_space,
                     shadows_enabled=self.state.shadows_enabled,
+                    point_shadow_position=(
+                        point_shadow_position if self.state.point_shadows_enabled else None
+                    ),
+                    point_shadow_far_plane=(
+                        point_shadow_far_plane if self.state.point_shadows_enabled else None
+                    ),
                 )
                 if selected:
                     outline_color = (1.0, 0.78, 0.18) if self.state.is_selected(game_object) else (0.25, 0.82, 1.0)
