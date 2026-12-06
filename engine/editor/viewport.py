@@ -6,6 +6,7 @@ from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
 from engine.math import Quaternion, Vector3, Vector4
 from engine.renderer import MeshRenderer
+from engine.renderer.shadows import directional_shadow_matrix
 from engine.scene import DirectionalLightComponent, PointLightComponent, SceneSystem
 from .camera import EditorCamera
 from .editor_state import EditorState
@@ -286,8 +287,32 @@ class ViewportSystem(EngineSystem):
         width, height = max(1, width), max(1, height)
         view = self.camera.view_matrix()
         projection = self.camera.projection_matrix(width, height)
-        self.renderer.render_grid(view, projection)
         directional_light, point_lights = self._collect_lighting()
+        self.renderer.shadows_enabled = self.state.shadows_enabled
+        light_direction = (
+            directional_light[0] if directional_light is not None
+            else Vector3(-0.45, -0.85, -0.35).normalized()
+        )
+        light_space = directional_shadow_matrix(
+            light_direction, self.camera.target,
+            max(24.0, min(160.0, self.camera.distance * 2.5)),
+        )
+        shadow_instances = []
+
+        def collect_shadow_branch(game_object) -> None:
+            if not game_object.active:
+                return
+            component = game_object.get_component(MeshComponent)
+            if component is not None and component.enabled:
+                shadow_instances.append((component.mesh, game_object.world_matrix()))
+            for child in tuple(game_object.children):
+                collect_shadow_branch(child)
+
+        for root in self.scene_system.active_scene.root_objects:
+            collect_shadow_branch(root)
+        if self.state.shadows_enabled:
+            self.renderer.render_shadow_map(shadow_instances, light_space, (width, height))
+        self.renderer.render_grid(view, projection)
 
         def draw_branch(game_object) -> None:
             if not game_object.active:
@@ -303,6 +328,8 @@ class ViewportSystem(EngineSystem):
                     camera_position=self.camera.position,
                     directional_light=directional_light,
                     point_lights=point_lights,
+                    light_space=light_space,
+                    shadows_enabled=self.state.shadows_enabled,
                 )
                 if selected:
                     outline_color = (1.0, 0.78, 0.18) if self.state.is_selected(game_object) else (0.25, 0.82, 1.0)
