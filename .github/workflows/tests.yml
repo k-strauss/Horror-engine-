@@ -26,3 +26,15 @@ jobs:
         run: python -m compileall -q engine tests main.py
       - name: Lancer les tests unitaires
         run: python -m unittest discover -s tests -v
+
+  native-cpp-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Configurer CMake
+        run: cmake -S native -B build/native -DHORROR_BUILD_PYTHON=OFF -DHORROR_BUILD_TESTS=ON
+      - name: Compiler le noyau C++20
+        run: cmake --build build/native --config Release --parallel
+      - name: Exécuter les tests C++
+        run: ctest --test-dir build/native --build-config Release --output-on-failure
