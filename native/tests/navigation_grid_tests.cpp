@@ -24,6 +24,9 @@ int main() {
     require(grid.find_path({0, 0}, {1, 1}).empty(), "corner cutting is prevented");
     path = grid.find_path({0, 0}, {1, 1}, NavigationOptions{true, false, 1.41421356F});
     require(path.size() == 1, "corner cutting can be explicitly allowed");
+    grid.clear();
+    path = grid.find_path({0, 0}, {1, 1}, NavigationOptions{true, true, 3.0F});
+    require(path.size() == 2, "expensive diagonals use the cardinal route");
 
     grid.clear();
     grid.set_blocked({3, 3});
