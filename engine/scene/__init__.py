@@ -4,5 +4,6 @@ from .game_object import GameObject
 from .scene import Scene
 from .scene_system import SceneSystem
 from .serialization import SceneSerializer
+from .lights import DirectionalLightComponent, PointLightComponent
 
-__all__ = ["Component", "GameObject", "Scene", "SceneSerializer", "SceneSystem"]
+__all__ = ["Component", "DirectionalLightComponent", "GameObject", "PointLightComponent", "Scene", "SceneSerializer", "SceneSystem"]
