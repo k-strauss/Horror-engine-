@@ -92,7 +92,8 @@ vec3 fresnel_schlick(float cos_theta, vec3 F0) {
 }
 vec3 evaluate_light(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
                     float metallic, float roughness) {
-    vec3 H = normalize(V + L);
+    vec3 half_sum = V + L;
+    vec3 H = length(half_sum) > 0.0001 ? normalize(half_sum) : N;
     float NdotL = max(dot(N, L), 0.0);
     float NdotV = max(dot(N, V), 0.0);
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
@@ -123,8 +124,10 @@ void main() {
         float distance_to_light = length(delta);
         float attenuation = pow(clamp(1.0 - distance_to_light / u_point_ranges[i], 0.0, 1.0), 2.0);
         attenuation /= max(distance_to_light * distance_to_light, 0.25);
-        vec3 radiance = u_point_colors[i] * u_point_intensities[i] * attenuation;
-        result += evaluate_light(N, V, normalize(delta), radiance, albedo, metallic, roughness);
+        if (distance_to_light > 0.0001) {
+            vec3 radiance = u_point_colors[i] * u_point_intensities[i] * attenuation;
+            result += evaluate_light(N, V, delta / distance_to_light, radiance, albedo, metallic, roughness);
+        }
     }
     result = result / (result + vec3(1.0));
     result = pow(max(result, vec3(0.0)), vec3(1.0 / 2.2));
@@ -165,21 +168,25 @@ class MeshRenderer:
     def initialize(self) -> None:
         if self.initialized:
             return
-        vertex = self._compile_shader(GL_VERTEX_SHADER, VERTEX_SHADER)
-        fragment = self._compile_shader(GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
-        program = glCreateProgram()
+        vertex = fragment = program = 0
         try:
+            vertex = self._compile_shader(GL_VERTEX_SHADER, VERTEX_SHADER)
+            fragment = self._compile_shader(GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
+            program = glCreateProgram()
             glAttachShader(program, vertex)
             glAttachShader(program, fragment)
             glLinkProgram(program)
             if not glGetProgramiv(program, GL_LINK_STATUS):
                 raise RuntimeError(f"Échec de liaison du programme shader : {glGetProgramInfoLog(program)!r}")
         except Exception:
-            glDeleteProgram(program)
+            if program:
+                glDeleteProgram(program)
             raise
         finally:
-            glDeleteShader(vertex)
-            glDeleteShader(fragment)
+            if vertex:
+                glDeleteShader(vertex)
+            if fragment:
+                glDeleteShader(fragment)
         self.program = program
         uniform_names = (
             "u_model", "u_view", "u_projection", "u_color", "u_camera_position",
