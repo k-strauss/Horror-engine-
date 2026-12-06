@@ -73,6 +73,15 @@ class NavigationWorldTests(unittest.TestCase):
         self.assertTrue(path)
         self.assertTrue(any(point.y > 2.0 for point in path))
 
+    def test_region_filter_restricts_path_queries(self):
+        scene = Scene("Régions")
+        self.make_floor(scene)
+        world = NavigationWorld(scene, cell_size=1.0)
+        self.addCleanup(world.close)
+        start, goal = Vector3(-2.5, 0, .5), Vector3(2.5, 0, .5)
+        self.assertTrue(world.find_path(start, goal))
+        self.assertEqual(world.find_path(start, goal, allowed_regions="reserve"), [])
+
     def test_async_path_query_returns_future_result(self):
         scene = Scene("Async")
         self.make_floor(scene)
