@@ -5,8 +5,9 @@ import unittest
 from pathlib import Path
 
 from engine.geometry import MeshComponent, create_cube, create_plane
+from engine.material import Material
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import GameObject, Scene
+from engine.scene import DirectionalLightComponent, GameObject, PointLightComponent, Scene
 from engine.scene.serialization import SceneSerializer
 
 
@@ -45,6 +46,41 @@ class SceneSerializationTests(unittest.TestCase):
         self.assertEqual(root.get_component(MeshComponent).mesh, original.find_by_id("root-id").get_component(MeshComponent).mesh)
         self.assertIs(child.parent, root)
         self.assertEqual(child.get_component(MeshComponent).mesh.triangle_count, 2)
+
+    def test_round_trip_preserves_material_and_light_components(self):
+        scene = Scene("Éclairage PBR")
+        mesh_object = GameObject("Métal")
+        material = Material(
+            base_color=(0.25, 0.4, 0.8), metallic=0.85, roughness=0.22,
+            emissive=(0.01, 0.02, 0.03), texture_path="assets/textures/metal.png",
+            uv_tiling=(2.0, 3.0),
+        )
+        mesh_object.add_component(MeshComponent(create_cube(), material))
+        scene.add_object(mesh_object)
+        point = GameObject("Lampe", Transform(position=Vector3(1, 2, 3)))
+        point.add_component(PointLightComponent((1.0, 0.2, 0.1), 35.0, 14.0))
+        scene.add_object(point)
+        sun = GameObject("Lune")
+        sun.add_component(DirectionalLightComponent(Vector3(0, -1, 0), (0.4, 0.5, 0.8), 0.7))
+        scene.add_object(sun)
+
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 2)
+        restored = SceneSerializer.from_dict(data)
+        restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
+        self.assertEqual(restored_material, material)
+        self.assertEqual(restored.find_by_name("Lampe")[0].get_component(PointLightComponent).range, 14.0)
+        self.assertEqual(restored.find_by_name("Lune")[0].get_component(DirectionalLightComponent).color, (0.4, 0.5, 0.8))
+
+    def test_version_one_scenes_load_with_default_material(self):
+        data = SceneSerializer.to_dict(self.make_scene())
+        data["version"] = 1
+        for obj in data["scene"]["objects"]:
+            for component in obj["components"]:
+                component.pop("material", None)
+        loaded = SceneSerializer.from_dict(data)
+        material = loaded.find_by_id("root-id").get_component(MeshComponent).material
+        self.assertEqual(material, Material())
 
     def test_save_and_load_file_round_trip(self):
         scene = self.make_scene()
