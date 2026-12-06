@@ -19,6 +19,9 @@ from OpenGL.GL import (
     glAttachShader, glLinkProgram, glGetProgramiv, glGetProgramInfoLog, glDeleteShader,
     GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_COMPILE_STATUS, GL_LINK_STATUS,
     GL_TEXTURE_2D, GL_TEXTURE0, GL_RGBA, GL_UNSIGNED_BYTE, GL_TEXTURE_MIN_FILTER,
+    GL_TEXTURE_CUBE_MAP, GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+    GL_TEXTURE_CUBE_MAP_POSITIVE_Y, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+    GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE,
     GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_LINEAR, GL_REPEAT,
     GL_NEAREST, GL_CLAMP_TO_BORDER, GL_TEXTURE_BORDER_COLOR,
     GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
@@ -63,6 +66,10 @@ in vec4 v_light_space_position;
 uniform vec3 u_color;
 uniform sampler2D u_shadow_map;
 uniform int u_shadows_enabled;
+uniform samplerCube u_point_shadow_map;
+uniform int u_point_shadow_enabled;
+uniform vec3 u_point_shadow_position;
+uniform float u_point_shadow_far_plane;
 uniform vec3 u_camera_position;
 uniform vec3 u_base_color;
 uniform vec3 u_emissive;
@@ -118,6 +125,19 @@ float calculate_shadow(vec4 light_space_position, vec3 N, vec3 L) {
     }
     return shadow / 9.0;
 }
+float calculate_point_shadow(vec3 world_position, vec3 normal) {
+    vec3 fragment_to_light = world_position - u_point_shadow_position;
+    float current_depth = length(fragment_to_light);
+    if (current_depth <= 0.0001 || current_depth >= u_point_shadow_far_plane) return 0.0;
+    float bias = max(0.06 * (1.0 - dot(normal, normalize(-fragment_to_light))), 0.025);
+    vec3 sample_offset = normalize(fragment_to_light) * 0.012;
+    float shadow = 0.0;
+    shadow += current_depth - bias > texture(u_point_shadow_map, fragment_to_light + vec3(sample_offset.y, -sample_offset.z, sample_offset.x)).r * u_point_shadow_far_plane ? 1.0 : 0.0;
+    shadow += current_depth - bias > texture(u_point_shadow_map, fragment_to_light + vec3(-sample_offset.z, sample_offset.x, sample_offset.y)).r * u_point_shadow_far_plane ? 1.0 : 0.0;
+    shadow += current_depth - bias > texture(u_point_shadow_map, fragment_to_light + vec3(sample_offset.z, sample_offset.y, -sample_offset.x)).r * u_point_shadow_far_plane ? 1.0 : 0.0;
+    shadow += current_depth - bias > texture(u_point_shadow_map, fragment_to_light + vec3(-sample_offset.x, -sample_offset.y, -sample_offset.z)).r * u_point_shadow_far_plane ? 1.0 : 0.0;
+    return shadow * 0.25;
+}
 vec3 evaluate_light(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
                     float metallic, float roughness) {
     vec3 half_sum = V + L;
@@ -154,7 +174,8 @@ void main() {
         float attenuation = pow(clamp(1.0 - distance_to_light / u_point_ranges[i], 0.0, 1.0), 2.0);
         attenuation /= max(distance_to_light * distance_to_light, 0.25);
         if (distance_to_light > 0.0001) {
-            vec3 radiance = u_point_colors[i] * u_point_intensities[i] * attenuation;
+            float point_shadow = (i == 0 && u_point_shadow_enabled == 1) ? calculate_point_shadow(v_world_position, N) : 0.0;
+            vec3 radiance = u_point_colors[i] * u_point_intensities[i] * attenuation * (1.0 - point_shadow);
             result += evaluate_light(N, V, delta / distance_to_light, radiance, albedo, metallic, roughness);
         }
     }
@@ -182,6 +203,25 @@ void main() {
 DEPTH_FRAGMENT_SHADER = """#version 330 core
 void main() { }
 """
+POINT_DEPTH_VERTEX_SHADER = """#version 330 core
+layout (location = 0) in vec3 a_position;
+uniform mat4 u_model;
+uniform mat4 u_light_space;
+out vec3 v_world_position;
+void main() {
+    vec4 world_position = u_model * vec4(a_position, 1.0);
+    v_world_position = world_position.xyz;
+    gl_Position = u_light_space * world_position;
+}
+"""
+POINT_DEPTH_FRAGMENT_SHADER = """#version 330 core
+in vec3 v_world_position;
+uniform vec3 u_light_position;
+uniform float u_far_plane;
+void main() {
+    gl_FragDepth = length(v_world_position - u_light_position) / u_far_plane;
+}
+"""
 
 class MeshRenderer:
     """Compile les shaders, ombres directionnelles et buffers GPU des maillages."""
@@ -197,6 +237,11 @@ class MeshRenderer:
         self._shadow_texture = 0
         self._shadow_program = 0
         self._shadow_uniforms: dict[str, int] = {}
+        self.point_shadow_resolution = 1024
+        self._point_shadow_fbo = 0
+        self._point_shadow_texture = 0
+        self._point_shadow_program = 0
+        self._point_shadow_uniforms: dict[str, int] = {}
         self._grid_vao = self._grid_vbo = self._grid_vertex_count = 0
         self._gizmo_vao = self._gizmo_vbo = 0
         self.initialized = False
@@ -263,7 +308,14 @@ class MeshRenderer:
         }
         try:
             self._create_shadow_map()
+            self._create_point_shadow_map()
         except Exception:
+            if self._point_shadow_texture:
+                glDeleteTextures(1, [self._point_shadow_texture])
+                self._point_shadow_texture = 0
+            if self._point_shadow_fbo:
+                glDeleteFramebuffers(1, [self._point_shadow_fbo])
+                self._point_shadow_fbo = 0
             glDeleteProgram(self._shadow_program)
             glDeleteProgram(self.program)
             self._shadow_program = self.program = 0
@@ -274,12 +326,42 @@ class MeshRenderer:
             "u_ambient_strength", "u_light_direction", "u_light_color",
             "u_light_intensity", "u_point_count", "u_has_texture",
             "u_albedo_texture", "u_uv_tiling", "u_unlit", "u_shadow_map", "u_shadows_enabled",
+            "u_point_shadow_map", "u_point_shadow_enabled", "u_point_shadow_position", "u_point_shadow_far_plane",
         )
         self._uniforms = {name: glGetUniformLocation(program, name) for name in uniform_names}
         for index in range(8):
             for name in ("u_point_positions", "u_point_colors", "u_point_intensities", "u_point_ranges"):
                 key = f"{name}[{index}]"
                 self._uniforms[key] = glGetUniformLocation(program, key)
+        point_vertex = point_fragment = point_program = 0
+        try:
+            point_vertex = self._compile_shader(GL_VERTEX_SHADER, POINT_DEPTH_VERTEX_SHADER)
+            point_fragment = self._compile_shader(GL_FRAGMENT_SHADER, POINT_DEPTH_FRAGMENT_SHADER)
+            point_program = glCreateProgram()
+            glAttachShader(point_program, point_vertex)
+            glAttachShader(point_program, point_fragment)
+            glLinkProgram(point_program)
+            if not glGetProgramiv(point_program, GL_LINK_STATUS):
+                raise RuntimeError(f"Échec de liaison du shader cubemap : {glGetProgramInfoLog(point_program)!r}")
+        except Exception:
+            if point_program:
+                glDeleteProgram(point_program)
+            glDeleteProgram(self._shadow_program)
+            glDeleteProgram(self.program)
+            self._shadow_program = self.program = 0
+            raise
+        finally:
+            if point_vertex:
+                glDeleteShader(point_vertex)
+            if point_fragment:
+                glDeleteShader(point_fragment)
+        self._point_shadow_program = point_program
+        self._point_shadow_uniforms = {
+            "u_model": glGetUniformLocation(point_program, "u_model"),
+            "u_light_space": glGetUniformLocation(point_program, "u_light_space"),
+            "u_light_position": glGetUniformLocation(point_program, "u_light_position"),
+            "u_far_plane": glGetUniformLocation(point_program, "u_far_plane"),
+        }
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
@@ -521,6 +603,88 @@ class MeshRenderer:
             glViewport(0, 0, width, height)
         return True
 
+    def _create_point_shadow_map(self) -> None:
+        """Alloue une cubemap de profondeur pour une lumière ponctuelle."""
+        self._point_shadow_texture = glGenTextures(1)
+        self._point_shadow_fbo = glGenFramebuffers(1)
+        faces = (
+            GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+            GL_TEXTURE_CUBE_MAP_POSITIVE_Y, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+            GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
+        )
+        try:
+            glBindTexture(GL_TEXTURE_CUBE_MAP, self._point_shadow_texture)
+            for face in faces:
+                glTexImage2D(face, 0, GL_DEPTH_COMPONENT24, self.point_shadow_resolution,
+                             self.point_shadow_resolution, 0, GL_DEPTH_COMPONENT, GL_FLOAT, None)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE)
+            glBindFramebuffer(GL_FRAMEBUFFER, self._point_shadow_fbo)
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                    GL_TEXTURE_CUBE_MAP_POSITIVE_X, self._point_shadow_texture, 0)
+            glDrawBuffer(GL_NONE)
+            glReadBuffer(GL_NONE)
+            status = glCheckFramebufferStatus(GL_FRAMEBUFFER)
+            if status != GL_FRAMEBUFFER_COMPLETE:
+                raise RuntimeError(f"Framebuffer de cubemap incomplet : 0x{status:04X}")
+        except Exception:
+            if self._point_shadow_fbo:
+                glDeleteFramebuffers(1, [self._point_shadow_fbo])
+                self._point_shadow_fbo = 0
+            if self._point_shadow_texture:
+                glDeleteTextures(1, [self._point_shadow_texture])
+                self._point_shadow_texture = 0
+            raise
+        finally:
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glBindTexture(GL_TEXTURE_CUBE_MAP, 0)
+
+    def render_point_shadow_map(self, mesh_instances, light_position: Vector3,
+                                far_plane: float, viewport_size: tuple[int, int]) -> bool:
+        """Rend les six faces de la cubemap de profondeur d'une lumière ponctuelle."""
+        if not self.initialized or not self.shadows_enabled or not self._point_shadow_fbo:
+            return False
+        from engine.renderer.shadows import point_shadow_matrices
+        matrices = point_shadow_matrices(light_position, 0.1, far_plane)
+        width, height = max(1, int(viewport_size[0])), max(1, int(viewport_size[1]))
+        faces = (
+            GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+            GL_TEXTURE_CUBE_MAP_POSITIVE_Y, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+            GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
+        )
+        glBindFramebuffer(GL_FRAMEBUFFER, self._point_shadow_fbo)
+        glViewport(0, 0, self.point_shadow_resolution, self.point_shadow_resolution)
+        glEnable(GL_POLYGON_OFFSET_FILL)
+        glPolygonOffset(2.0, 4.0)
+        try:
+            glUseProgram(self._point_shadow_program)
+            glUniform3f(self._point_shadow_uniforms["u_light_position"], *light_position.to_tuple())
+            glUniform1f(self._point_shadow_uniforms["u_far_plane"], float(far_plane))
+            for face, matrix in zip(faces, matrices):
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, face,
+                                       self._point_shadow_texture, 0)
+                status = glCheckFramebufferStatus(GL_FRAMEBUFFER)
+                if status != GL_FRAMEBUFFER_COMPLETE:
+                    raise RuntimeError(f"Face de cubemap incomplète : 0x{status:04X}")
+                glClear(GL_DEPTH_BUFFER_BIT)
+                glUniformMatrix4fv(self._point_shadow_uniforms["u_light_space"], 1, GL_FALSE,
+                                   self._matrix_data(matrix))
+                for mesh, model in mesh_instances:
+                    gpu_mesh = self._get_mesh(mesh)
+                    glUniformMatrix4fv(self._point_shadow_uniforms["u_model"], 1, GL_FALSE,
+                                       self._matrix_data(model))
+                    glBindVertexArray(gpu_mesh.vao)
+                    glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, None)
+        finally:
+            glBindVertexArray(0)
+            glDisable(GL_POLYGON_OFFSET_FILL)
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glViewport(0, 0, width, height)
+        return True
+
     def _load_texture(self, texture_path: str) -> int:
         path = Path(texture_path).expanduser().resolve()
         key = str(path)
@@ -563,6 +727,8 @@ class MeshRenderer:
         ambient_strength: float = 0.12,
         light_space: Matrix4 | None = None,
         shadows_enabled: bool | None = None,
+        point_shadow_position: Vector3 | None = None,
+        point_shadow_far_plane: float | None = None,
     ) -> None:
         if not self.initialized:
             raise RuntimeError("Le MeshRenderer doit être initialisé avec un contexte OpenGL actif.")
@@ -584,6 +750,18 @@ class MeshRenderer:
         glUniform1i(self._uniforms["u_shadow_map"], 1)
         glActiveTexture(GL_TEXTURE0 + 1)
         glBindTexture(GL_TEXTURE_2D, self._shadow_texture if use_shadows else 0)
+        use_point_shadows = (
+            use_shadows and point_shadow_position is not None
+            and point_shadow_far_plane is not None and bool(self._point_shadow_texture)
+            and bool(point_lights)
+        )
+        glUniform1i(self._uniforms["u_point_shadow_enabled"], 1 if use_point_shadows else 0)
+        glUniform1i(self._uniforms["u_point_shadow_map"], 2)
+        glActiveTexture(GL_TEXTURE0 + 2)
+        glBindTexture(GL_TEXTURE_CUBE_MAP, self._point_shadow_texture if use_point_shadows else 0)
+        if use_point_shadows:
+            glUniform3f(self._uniforms["u_point_shadow_position"], *point_shadow_position.to_tuple())
+            glUniform1f(self._uniforms["u_point_shadow_far_plane"], float(point_shadow_far_plane))
         glActiveTexture(GL_TEXTURE0)
         glUniform1i(self._uniforms["u_unlit"], 0)
         glUniform3f(self._uniforms["u_camera_position"], *camera_position.to_tuple())
@@ -673,6 +851,14 @@ class MeshRenderer:
         for vao_id in (self._grid_vao, self._gizmo_vao):
             if vao_id:
                 glDeleteVertexArrays(1, [vao_id])
+        if self._point_shadow_texture:
+            glDeleteTextures(1, [self._point_shadow_texture])
+        if self._point_shadow_fbo:
+            glDeleteFramebuffers(1, [self._point_shadow_fbo])
+        if self._point_shadow_program:
+            glDeleteProgram(self._point_shadow_program)
+        self._point_shadow_texture = self._point_shadow_fbo = self._point_shadow_program = 0
+        self._point_shadow_uniforms.clear()
         if self._shadow_texture:
             glDeleteTextures(1, [self._shadow_texture])
         if self._shadow_fbo:
