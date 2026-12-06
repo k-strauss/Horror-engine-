@@ -12,7 +12,7 @@ from engine.geometry import (
     create_uv_sphere,
 )
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import GameObject
+from engine.scene import GameObject, PointLightComponent
 
 
 OBJECT_TYPES = (
@@ -79,7 +79,8 @@ def create_editor_object(kind: str, index: int = 1) -> GameObject:
         _part(obj, "Panneau de porte", create_cube(), Vector3(0, 1.02, 0.035), Vector3(0.96, 1.98, 0.08))
         _part(obj, "Poignée", create_sphere_mesh(), Vector3(0.38, 1.05, 0.11), Vector3(0.07, 0.07, 0.07))
     elif kind == "light":
-        obj = GameObject("Lumière (repère visuel)")
+        obj = GameObject("Lumière ponctuelle")
+        obj.add_component(PointLightComponent())
         _part(obj, "Support", create_cylinder(0.07, 0.45), Vector3(0, 1.55, 0))
         _part(obj, "Ampoule", create_uv_sphere(0.24), Vector3(0, 1.92, 0))
         for axis in range(3):
