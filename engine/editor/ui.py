@@ -164,7 +164,11 @@ class EditorUISystem(EngineSystem):
             for primitive in imported:
                 self._new_object_index += 1
                 obj = GameObject(f"{primitive.name}_{self._new_object_index}")
-                obj.add_component(MeshComponent(primitive.mesh, primitive.material, asset_guid=record.guid))
+                obj.add_component(MeshComponent(
+                    primitive.mesh, primitive.material, asset_guid=record.guid,
+                    source_mesh_index=primitive.source_mesh_index,
+                    primitive_index=primitive.primitive_index,
+                ))
                 self.scene_system.active_scene.add_object(obj)
             self._asset_database.scan()
             self._project_status = f"Import terminé : {len(imported)} primitive(s), GUID {record.guid}"
