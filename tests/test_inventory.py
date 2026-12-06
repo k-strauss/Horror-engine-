@@ -99,4 +99,27 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(lock.interact(None, inter), "La porte est verrouillée.")
         self.assertTrue(lock.locked)
 
+    def test_capacity_changes_cannot_invalidate_existing_items(self):
+        inv = InventoryComponent(max_slots=2, stack_limit=3)
+        inv.add_item("ammo", 4)
+        with self.assertRaises(ValueError):
+            inv.set_limits(max_slots=1)
+        self.assertEqual(inv.max_slots, 2)
+        inv.set_limits(stack_limit=4)
+        self.assertEqual(inv.used_slots, 1)
+        self.assertEqual(inv.count("ammo"), 4)
+
+    def test_inventory_validation_rejects_corrupted_public_state(self):
+        inv = InventoryComponent(max_slots=1, stack_limit=2)
+        inv.items["bad id"] = 1
+        with self.assertRaises(ValueError):
+            inv.validate()
+
+    def test_locked_door_does_not_consume_key_when_inventory_is_missing(self):
+        lock = LockedDoorComponent("key", consume_key=True)
+        door = GameObject("Porte")
+        inter = door.add_component(InteractableComponent())
+        self.assertEqual(lock.interact(None, inter), "La porte est verrouillée.")
+        self.assertTrue(lock.locked)
+
 if __name__=="__main__": unittest.main()
