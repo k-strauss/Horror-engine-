@@ -27,13 +27,15 @@ class AudioSourceComponent(Component):
         super().__init__()
         self.sound_path = self._path(sound_path)
         self.volume = self._bounded(volume, 0.0, 1.0, "volume")
-        self.loop = bool(loop)
-        self.spatial = bool(spatial)
+        if not isinstance(loop, bool) or not isinstance(spatial, bool):
+            raise ValueError("loop et spatial doivent être booléens.")
+        self.loop = loop
+        self.spatial = spatial
         self.min_distance = self._bounded(min_distance, 0.1, 10000.0, "distance minimale")
         self.max_distance = self._bounded(max_distance, 0.1, 10000.0, "distance maximale")
         if self.max_distance <= self.min_distance:
             raise ValueError("La distance maximale doit dépasser la distance minimale.")
-        if bus not in self.BUSES:
+        if not isinstance(bus, str) or bus not in self.BUSES:
             raise ValueError(f"Bus audio inconnu : {bus!r}.")
         self.bus = bus
         self.echo_amount = self._bounded(echo_amount, 0.0, 0.8, "quantité d'écho")
