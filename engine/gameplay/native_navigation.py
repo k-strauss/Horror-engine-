@@ -16,11 +16,15 @@ def available() -> bool:
     return _native is not None
 
 
-def find_path(width, depth, blocked, start, goal):
-    """Return a path as (x, z) cells, or None when native code is unavailable."""
+def find_path(width, depth, blocked, start, goal, costs=None,
+              allow_diagonal=False, prevent_corner_cutting=True,
+              diagonal_cost=1.41421356237):
+    """Return native cell coordinates, or None when the extension is unavailable."""
     if _native is None:
         return None
     return _native.find_path(
-        int(width), int(depth), list(blocked), tuple(start), tuple(goal),
-        allow_diagonal=False, prevent_corner_cutting=True,
+        int(width), int(depth), list(blocked),
+        [(x, z, float(cost)) for (x, z), cost in (costs or {}).items()],
+        tuple(start), tuple(goal), bool(allow_diagonal),
+        bool(prevent_corner_cutting), float(diagonal_cost),
     )
