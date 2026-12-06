@@ -13,10 +13,11 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 
 ## Phase 1 — Fondations professionnelles
 
-Le socle existant des étapes 1 à 26 est consolidé et complété par un premier gestionnaire de projets et une base d'assets. Voir [le rapport de phase 1](PHASE_1_FONDATIONS.md).
+Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, base d'assets, import glTF/GLB statique, GUID de maillage dans les scènes et interface d'import. Les réserves de production restent listées dans [le rapport de phase 1](PHASE_1_FONDATIONS.md).
 
 - Gestionnaire de projets : manifeste versionné, création/ouverture, dossiers Assets/Scenes/Builds et chemins confinés au projet.
 - Base d'assets : scan, GUID stables, classification indicative, SHA-256, import de fichiers et index persistant.
+- Import glTF 2.0 / GLB v2 des primitives triangulées statiques, facteurs PBR et GUID conservés dans les scènes.
 - Les fonctionnalités historiques (éditeur, scènes, rendu, audio, physique, gameplay et navigation) sont conservées.
 - La phase reste conditionnée à l'intégration de ces services dans l'interface, aux importers de formats réels et aux validations sur GPU/Windows. Les limites sont explicites dans le rapport.
 
@@ -44,6 +45,13 @@ Le socle existant des étapes 1 à 26 est consolidé et complété par un premie
 - Requêtes asynchrones, cache et invalidation locale, reconstruction complète.
 - Navigation multi-étages via liens explicites (escaliers, portes, sauts, ascenseurs).
 - Réserves : bake polygonal depuis triangles MeshComponent, estimation réelle des normales/pentes, bake incrémental en arrière-plan et validation de grandes scènes restent à faire.
+
+### Phase 2 — premiers systèmes immersifs livrés
+- Importeur glTF/GLB statique avec contrôles de limites, support GLB v2, buffers externes/data URI et facteurs PBR.
+- Directeur d'horreur : tension normalisée lissée depuis la menace IA et les bruits récents ; scintillement de lampes déterministe et réglable.
+- Perception auditive des monstres atténuée par les obstacles physiques.
+- Sérialisation des composants de scintillement au format de scène v9 ; compatibilité des scènes v1 à v8 conservée.
+- Rapport détaillé : [Phase 2](PHASE_2_REALISME_HORREUR.md).
 
 ### 27 — IA avancée
 - Perception sensorielle découplée (vision, audition, toucher, mémoire).
@@ -129,4 +137,4 @@ Le socle existant des étapes 1 à 26 est consolidé et complété par un premie
 
 ## État
 
-Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose maintenant des fondations de gestion de projet et d'assets, sans que cela suffise à revendiquer une intégration complète ou une parité avec un moteur AAA. Les étapes 27 à 32 et 34 à 37 restent à réaliser ; l'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose du gestionnaire de projets, de la base d'assets, d'un importeur glTF/GLB statique et de GUID persistés, mais reste soumise aux validations de production listées dans son rapport. La phase 2 a reçu un premier lot concret (directeur de tension, éclairage vacillant, audition avec occlusion), sans atteindre la parité avec un moteur AAA. Les étapes 27 à 32 et 34 à 37 restent à réaliser ; l'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
