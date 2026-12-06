@@ -19,7 +19,7 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 | IA de base et navigation | Présent | Navigation polygonale mesh et validation grande scène |
 | Inventaire et interactions de base | Présent | Interface et systèmes de progression avancés |
 | Gestion de projets | Ajoutée dans cette consolidation | Intégrée au panneau Hiérarchie (création/ouverture) |
-| Base d'assets | Ajoutée dans cette consolidation | Importers FBX/glTF/EXR et cache de conversion à développer |
+| Base d'assets | Ajoutée dans cette consolidation | glTF/GLB géométrie statique ajouté ; cache et résolveur GUID à développer |
 
 ## Nouvelles fondations livrées
 
@@ -39,6 +39,9 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 - Classification indicative des textures, environnements, maillages, sons, polices, shaders, scènes et données.
 - Empreinte SHA-256, taille et date de modification pour détecter les changements.
 - Import avec copie atomique et refus d'écrasement.
+- Import glTF 2.0 / GLB v2 : buffers, positions, normales, UV0, indices et principaux facteurs PBR.
+- GUID d'asset persistés sur les MeshComponent et dans les scènes.
+- Import depuis l'éditeur avec création des objets dans la scène active.
 - Validation des chemins pour empêcher les sorties du dossier projet.
 - Métadonnées versionnées dans .horror_assets.json.
 
@@ -48,9 +51,9 @@ Les tests couvrent création/ouverture de projets, manifestes corrompus ou incom
 
 ## Travail restant avant de qualifier la phase de « prête production »
 
-1. Connecter AssetDatabase à l'inspecteur et remplacer les chemins bruts par des références GUID dans les scènes (avec migration rétrocompatible).
-2. Ajouter de vrais importers de maillages et textures, notamment glTF/GLB et HDR/EXR.
-3. Mettre en place le cache de conversion et le rechargement à chaud ; le scan actuel est synchrone et devra être déporté pour les gros projets.
+1. Résoudre les GUID à l'ouverture des scènes pour recharger les sources depuis Assets (la géométrie reste actuellement intégrée au JSON en plus du GUID).
+2. Étendre l'import glTF aux nœuds/transforms, skins, animations, tangentes, morph targets, images bufferView et extensions ; ajouter import FBX/HDR/EXR.
+3. Mettre en place le cache de conversion, déduplication par empreinte et rechargement à chaud ; le scan est synchrone et devra être déporté pour les gros projets.
 4. Intégrer un ECS si les profils et les besoins du gameplay le justifient ; l'architecture actuelle est fondée sur GameObject/Component et ne doit pas être présentée comme un ECS natif.
 5. Valider le rendu, l'audio, les contrôleurs et les performances sur machines Windows et GPU réels.
 6. Produire des scènes de référence et mesurer CPU/GPU/mémoire avant toute optimisation.
