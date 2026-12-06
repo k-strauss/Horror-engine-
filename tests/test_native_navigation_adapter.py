@@ -47,6 +47,26 @@ class NativeNavigationAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             grid.set_cost(1, 1, float("nan"))
 
+    @unittest.skipUnless(available(), "extension C++ non compilée dans cet environnement")
+    def test_native_and_python_backends_return_equivalent_paths(self):
+        from unittest.mock import patch
+        import engine.gameplay.navigation as navigation_module
+
+        grid = NavigationGrid(width=12, depth=9)
+        grid.set_blocked(4, 3)
+        grid.set_blocked(4, 4)
+        grid.set_cost(6, 2, 5.0)
+        start = Vector3(.5, 0, .5)
+        goal = Vector3(11.5, 0, 8.5)
+        native = [grid.world_to_cell(point) for point in grid.find_path(
+            start, goal, allow_diagonal=True, prevent_corner_cutting=True
+        )]
+        with patch.object(navigation_module, "_native_find_path", return_value=None):
+            python = [grid.world_to_cell(point) for point in grid.find_path(
+                start, goal, allow_diagonal=True, prevent_corner_cutting=True
+            )]
+        self.assertEqual(native, python)
+
     def test_native_backend_is_optional(self):
         self.assertIsInstance(available(), bool)
 
