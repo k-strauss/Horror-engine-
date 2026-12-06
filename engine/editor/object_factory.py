@@ -12,12 +12,12 @@ from engine.geometry import (
     create_uv_sphere,
 )
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import GameObject, PointLightComponent
+from engine.scene import DirectionalLightComponent, GameObject, PointLightComponent
 
 
 OBJECT_TYPES = (
     "cube", "sphere", "cylinder", "floor", "wall",
-    "door", "light", "camera", "monster",
+    "door", "light", "directional_light", "camera", "monster",
 )
 
 
@@ -92,6 +92,9 @@ def create_editor_object(kind: str, index: int = 1) -> GameObject:
                 Vector3(0.045, 0.045, 0.22),
                 Quaternion.from_axis_angle(Vector3.UP, -angle),
             )
+    elif kind == "directional_light":
+        obj = GameObject("Lumière directionnelle")
+        obj.add_component(DirectionalLightComponent())
     elif kind == "camera":
         obj = GameObject("Caméra (repère visuel)")
         _part(obj, "Boîtier", create_cube(), Vector3.ZERO, Vector3(0.65, 0.42, 0.38))
