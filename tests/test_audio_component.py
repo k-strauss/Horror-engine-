@@ -22,7 +22,7 @@ class AudioSourceComponentTests(unittest.TestCase):
             {"volume": -0.1}, {"volume": 1.1}, {"volume": float("nan")},
             {"min_distance": 20, "max_distance": 2}, {"min_distance": 0},
             {"bus": "MUSIC"}, {"echo_amount": 0.9}, {"echo_delay_ms": 20},
-            {"loop": "yes"}, {"spatial": 1}, {"sound_path": "\\x00bad"},
+            {"loop": "yes"}, {"spatial": 1}, {"sound_path": "bad" + chr(0)},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 AudioSourceComponent(**kwargs)
