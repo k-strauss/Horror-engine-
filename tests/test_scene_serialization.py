@@ -65,7 +65,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 5)
+        self.assertEqual(data["version"], 6)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
@@ -250,6 +250,34 @@ class SceneSerializationTests(unittest.TestCase):
         restored_door = restored.find_by_name("Porte")[0].get_component(InteractableComponent)
         self.assertTrue(restored_door.is_open)
         self.assertAlmostEqual(restored.find_by_name("Porte")[0].transform.rotation.y, door.transform.rotation.y)
+
+    def test_monster_ai_and_health_components_round_trip(self):
+        from engine.gameplay import HealthComponent, MonsterAIComponent
+        scene = Scene("IA")
+        monster = GameObject("Monstre")
+        monster.add_component(MonsterAIComponent(
+            walk_speed=2.5, chase_speed=5.0, sight_range=22.0,
+            field_of_view=130.0, hearing_range=18.0, attack_damage=24.0,
+            patrol_points=[Vector3(1, 0, 2), Vector3(3, 0, 4)],
+        ))
+        monster.add_component(HealthComponent(150.0, 120.0))
+        scene.add_object(monster)
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 6)
+        restored = SceneSerializer.from_dict(data)
+        result = restored.find_by_name("Monstre")[0]
+        ai = result.get_component(MonsterAIComponent)
+        health = result.get_component(HealthComponent)
+        self.assertEqual(ai.chase_speed, 5.0)
+        self.assertEqual(ai.patrol_points, [Vector3(1, 0, 2), Vector3(3, 0, 4)])
+        self.assertEqual(health.maximum, 150.0)
+        self.assertEqual(health.current, 120.0)
+
+    def test_version_five_gameplay_scenes_remain_supported(self):
+        data = SceneSerializer.to_dict(self.make_scene())
+        data["version"] = 5
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.name, "Laboratoire abandonné")
 
     def test_version_four_physics_scenes_remain_supported(self):
         scene = Scene("Physique v4")
