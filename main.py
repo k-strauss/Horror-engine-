@@ -38,9 +38,10 @@ def main() -> int:
         editor_state = EditorState(scene_system)
         engine.register_system(scene_system)
         viewport = ViewportSystem(scene_system, state=editor_state)
-        engine.register_system(AudioSystem(scene_system, listener_provider=lambda: viewport.camera))
+        audio_system = AudioSystem(scene_system, listener_provider=lambda: viewport.camera)
+        engine.register_system(audio_system)
         engine.register_system(viewport)
-        engine.register_system(EditorUISystem(scene_system, editor_state))
+        engine.register_system(EditorUISystem(scene_system, editor_state, audio_system=audio_system))
         engine.run()
         return 0
     except Exception as error:
