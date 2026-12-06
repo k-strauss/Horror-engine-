@@ -222,7 +222,10 @@ class AudioSystem(EngineSystem):
 
     def stop_music(self) -> None:
         if self.available:
-            pygame.mixer.music.stop()
+            try:
+                pygame.mixer.music.stop()
+            except pygame.error as error:
+                self._log_once("music-stop", "Arrêt du canal musique ignoré : %s", error)
         self._music_path = None
 
     def set_master_volume(self, value: float) -> None:
