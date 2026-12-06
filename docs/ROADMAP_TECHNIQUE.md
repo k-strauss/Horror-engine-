@@ -48,7 +48,7 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 
 ### Phase 2 — premiers systèmes immersifs livrés
 - Importeur glTF/GLB statique avec contrôles de limites, support GLB v2, buffers externes/data URI et facteurs PBR.
-- Directeur d'horreur : tension normalisée lissée depuis la menace IA et les bruits récents ; scintillement de lampes déterministe et réglable.
+- Directeur d'horreur : tension normalisée lissée depuis la menace IA et les bruits récents ; scintillement de lampes, brouillard et mix musique/ambiance adaptatifs.
 - Perception auditive des monstres atténuée par les obstacles physiques.
 - Sérialisation des composants de scintillement au format de scène v9 ; compatibilité des scènes v1 à v8 conservée.
 - Rapport détaillé : [Phase 2](PHASE_2_REALISME_HORREUR.md).
