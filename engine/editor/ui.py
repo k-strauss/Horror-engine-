@@ -150,6 +150,15 @@ class EditorUISystem(EngineSystem):
             source = Path(self._model_import_path).expanduser().resolve()
             if source.suffix.lower() not in (".gltf", ".glb"):
                 raise ValueError("Formats pris en charge : .gltf et .glb.")
+            for dependency in GltfImporter.dependencies(source):
+                relative_dependency = dependency.relative_to(source.parent)
+                destination = Path("Models") / relative_dependency
+                existing = self._project.assets_directory / destination
+                if existing.exists():
+                    if existing.read_bytes() != dependency.read_bytes():
+                        raise FileExistsError(f"Dépendance déjà présente avec un contenu différent : {destination}")
+                    continue
+                self._asset_database.import_file(dependency, destination)
             record = self._asset_database.import_file(source, Path("Models") / source.name)
             imported = GltfImporter.load(self._asset_database.resolve(record.guid))
             for primitive in imported:
