@@ -4,6 +4,8 @@ import logging
 from engine.core import Engine, EngineConfig
 from engine.audio import AudioSystem
 from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
+from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
+from engine.gameplay.system import PlayerControllerSystem
 from engine.core.engine import configure_logging
 from engine.editor import EditorState, EditorUISystem, ViewportSystem
 from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_sphere
@@ -25,6 +27,19 @@ def create_demo_scene() -> Scene:
     sphere = GameObject("Sphère", Transform(position=Vector3(2.2, 0, 0)))
     sphere.add_component(MeshComponent(create_uv_sphere(0.75, 24, 16)))
     scene.add_object(sphere)
+    player = GameObject("Joueur FPS", Transform(position=Vector3(0, 0.2, 5)))
+    player.add_component(BoxColliderComponent(Vector3(0.6, 1.8, 0.6)))
+    player.add_component(RigidBodyComponent(mass=70.0, restitution=0.0, friction=0.85, linear_damping=0.0))
+    player.add_component(PlayerControllerComponent())
+    scene.add_object(player)
+
+    door = GameObject("Porte interactive", Transform(position=Vector3(0, 0.2, 0)))
+    door.add_component(MeshComponent(create_cube(1.0)))
+    door.transform.scale = Vector3(1.0, 2.0, 0.16)
+    door.add_component(BoxColliderComponent(Vector3.ONE))
+    door.add_component(InteractableComponent("Ouvrir la porte", max_distance=2.8, action="toggle_door"))
+    scene.add_object(door)
+
     sun = GameObject("Lumière directionnelle")
     sun.add_component(DirectionalLightComponent())
     scene.add_object(sun)
@@ -44,10 +59,12 @@ def main() -> int:
         physics_system = PhysicsSystem(scene_system)
         engine.register_system(physics_system)
         viewport = ViewportSystem(scene_system, state=editor_state)
+        player_system = PlayerControllerSystem(scene_system, physics_system, viewport)
+        engine.register_system(player_system)
         audio_system = AudioSystem(scene_system, listener_provider=lambda: viewport.camera)
         engine.register_system(audio_system)
         engine.register_system(viewport)
-        engine.register_system(EditorUISystem(scene_system, editor_state, audio_system=audio_system, physics_system=physics_system))
+        engine.register_system(EditorUISystem(scene_system, editor_state, audio_system=audio_system, physics_system=physics_system, player_system=player_system))
         engine.run()
         return 0
     except Exception as error:
