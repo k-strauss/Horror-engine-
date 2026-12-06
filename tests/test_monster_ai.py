@@ -44,6 +44,15 @@ class MonsterAITests(unittest.TestCase):
         m=self.add_monster(attack_range=2,field_of_view=360); p=self.add_player(Vector3(0,0,-1))
         self.system.update(.1); h=p.get_component(HealthComponent); self.assertLess(h.current,100)
         current=h.current; self.system.update(.1); self.assertEqual(h.current,current)
+    def test_attacking_monster_resumes_search_when_player_disappears(self):
+        monster=self.add_monster(attack_range=2,field_of_view=360)
+        self.add_player(Vector3(0,0,-1))
+        self.system.update(.1)
+        ai=monster.get_component(MonsterAIComponent)
+        self.assertEqual(ai.state,"attack")
+        ai.sight_range=.5
+        self.system.update(.1)
+        self.assertEqual(ai.state,"search")
     def test_missing_player_is_safe(self):
         self.add_monster(); self.system.update(.1); self.assertEqual(self.system.monsters_updated,0)
 

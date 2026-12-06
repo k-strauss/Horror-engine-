@@ -78,6 +78,8 @@ class MonsterAISystem(EngineSystem):
                 if heard is not None and ai.state not in ("chase","attack"):
                     ai.last_known_position=heard; self._state(ai,"suspicion")
             distance=(player.world_position-monster.world_position).length()
+            if ai.state=="attack" and not visible:
+                self._state(ai,"search")
             if visible and distance<=ai.attack_range:
                 self._state(ai,"attack")
                 body=monster.get_component(RigidBodyComponent)
