@@ -35,7 +35,10 @@ int main() {
     for (int x = 1; x <= 3; ++x) weighted.set_cost({x, 1}, 20.0F);
     path = weighted.find_path({0, 1}, {4, 1}, NavigationOptions{false, true, 1.41421356F});
     require(!path.empty(), "weighted route exists");
-    for (const auto cell : path) require(cell.z != 1, "path avoids expensive terrain");
+    for (const auto cell : path) {
+        require(!(cell.z == 1 && cell.x >= 1 && cell.x <= 3),
+                "path avoids expensive terrain");
+    }
 
     require(grid.find_path({2, 2}, {2, 2}).empty(), "same cell returns empty path");
     require(grid.find_path({-1, 0}, {2, 2}).empty(), "outside start rejected");
