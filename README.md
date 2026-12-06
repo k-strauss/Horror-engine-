@@ -28,7 +28,7 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 16 : affichage du panorama en skybox cubemap, brouillard atmosphérique de distance avec couleur et portée réglables, contrôles dans l'éditeur et nettoyage des ressources GPU.
 - [x] Étape 17 : particules GPU d'ambiance (poussière, fumée, braises), vignettage et grain cinématographique en overlay, réglages dans l'éditeur, simulation déterministe testée et nettoyage OpenGL.
 - [x] Étape 18 : pipeline HDR avec framebuffer couleur/profondeur redimensionnable, extraction des hautes lumières, bloom flouté en deux passes, composition tonemappée, brouillard volumétrique ray-marché avec profondeur et réglages dans l'éditeur.
-- [x] Étape 19 : système audio Pygame, sources audio 2D/3D, atténuation et panoramique stéréo, boucles d'ambiance, bus SFX/AMBIANCE/MUSIC, musique, lecture ponctuelle, écho PCM WAV, inspecteur et sauvegarde des composants audio en JSON v3.
+- [x] Étape 19 : système audio Pygame, sources audio 2D/3D, atténuation et panoramique stéréo, boucles d'ambiance, bus SFX/AMBIANCE/MUSIC, musique, lecture ponctuelle, écho PCM WAV, inspecteur et sauvegarde audio (format introduit en JSON v3, conservé depuis en v4).
 - [x] Étape 20 : physique 3D à pas fixe, gravité, corps rigides dynamiques/cinématiques, colliders AABB, collisions, impulsions, rebond, frottement simplifié, déclencheurs, raycasts et inspecteur physique ; scènes JSON v4 compatibles v1/v2/v3.
 
 ### Conversations suivantes
@@ -77,7 +77,7 @@ La sélection 3D utilise les boîtes englobantes des maillages. Les objets séle
 
 ## Sauvegarder et charger une scène
 
-Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v4 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV) composants de lumières, audio et physique. Les anciennes scènes v1, v2 et v3 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v4 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV), composants de lumières, audio et physique. Les anciennes scènes v1, v2 et v3 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
 
 ## Audio et ambiance
 
