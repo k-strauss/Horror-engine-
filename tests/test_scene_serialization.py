@@ -65,7 +65,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 6)
+        self.assertEqual(data["version"], 7)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
@@ -86,7 +86,7 @@ class SceneSerializationTests(unittest.TestCase):
         root.add_child(child)
         scene.add_object(root)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 6)
+        self.assertEqual(data["version"], 7)
         restored = SceneSerializer.from_dict(data)
         restored_source = restored.find_by_name("Couloir")[0].get_component(AudioSourceComponent)
         self.assertEqual(restored_source.sound_path, source.sound_path)
@@ -195,7 +195,7 @@ class SceneSerializationTests(unittest.TestCase):
         ))
         scene.add_object(crate)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 6)
+        self.assertEqual(data["version"], 7)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Caisse")[0]
         collider = result.get_component(BoxColliderComponent)
@@ -241,7 +241,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(door)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 6)
+        self.assertEqual(data["version"], 7)
         restored = SceneSerializer.from_dict(data)
         restored_player = restored.find_by_name("Joueur")[0].get_component(PlayerControllerComponent)
         self.assertEqual(restored_player.walk_speed, 6.0)
@@ -263,7 +263,7 @@ class SceneSerializationTests(unittest.TestCase):
         monster.add_component(HealthComponent(150.0, 120.0))
         scene.add_object(monster)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 6)
+        self.assertEqual(data["version"], 7)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Monstre")[0]
         ai = result.get_component(MonsterAIComponent)
@@ -276,6 +276,36 @@ class SceneSerializationTests(unittest.TestCase):
     def test_version_five_gameplay_scenes_remain_supported(self):
         data = SceneSerializer.to_dict(self.make_scene())
         data["version"] = 5
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.name, "Laboratoire abandonné")
+
+    def test_inventory_pickup_and_locked_door_round_trip(self):
+        from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
+        from engine.gameplay.components import InteractableComponent
+        scene = Scene("Inventaire")
+        player = GameObject("Joueur")
+        inventory = player.add_component(InventoryComponent(8, 50))
+        inventory.add_item("cle_labo", 2)
+        scene.add_object(player)
+        key = GameObject("Clé")
+        key.add_component(ItemPickupComponent("cle_labo", "Clé du laboratoire", 3))
+        scene.add_object(key)
+        door = GameObject("Porte")
+        door.add_component(InteractableComponent("Ouvrir", action="toggle_door"))
+        door.add_component(LockedDoorComponent("cle_labo", consume_key=True))
+        scene.add_object(door)
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 7)
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.find_by_name("Joueur")[0].get_component(InventoryComponent).count("cle_labo"), 2)
+        self.assertEqual(restored.find_by_name("Clé")[0].get_component(ItemPickupComponent).quantity, 3)
+        lock = restored.find_by_name("Porte")[0].get_component(LockedDoorComponent)
+        self.assertTrue(lock.locked)
+        self.assertTrue(lock.consume_key)
+
+    def test_version_six_scenes_remain_supported(self):
+        data = SceneSerializer.to_dict(self.make_scene())
+        data["version"] = 6
         restored = SceneSerializer.from_dict(data)
         self.assertEqual(restored.name, "Laboratoire abandonné")
 
