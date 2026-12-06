@@ -126,18 +126,18 @@ class PhysicsSystem(EngineSystem):
             body = obj.get_component(RigidBodyComponent)
             if body is not None and not body.enabled:
                 body = None
-            # Les échelles monde sont récupérées par les longueurs des axes.
+            # AABB monde conservant l'enveloppe d'une boîte locale tournée,
+            # mise à l'échelle ou héritant d'une transformation parentale.
+            # Pour une base linéaire M et des demi-étendues h, l'AABB a pour
+            # demi-étendues |M| * h (valeur absolue composante par composante).
             matrix = obj.world_matrix()
             rows = matrix.rows
-            sx = math.sqrt(sum(rows[r][0] ** 2 for r in range(3)))
-            sy = math.sqrt(sum(rows[r][1] ** 2 for r in range(3)))
-            sz = math.sqrt(sum(rows[r][2] ** 2 for r in range(3)))
-            scale = Vector3(sx, sy, sz)
+            local_half = collider.size * 0.5
             center = matrix.transform_point(collider.offset)
             half = Vector3(
-                collider.size.x * scale.x * 0.5,
-                collider.size.y * scale.y * 0.5,
-                collider.size.z * scale.z * 0.5,
+                abs(rows[0][0]) * local_half.x + abs(rows[0][1]) * local_half.y + abs(rows[0][2]) * local_half.z,
+                abs(rows[1][0]) * local_half.x + abs(rows[1][1]) * local_half.y + abs(rows[1][2]) * local_half.z,
+                abs(rows[2][0]) * local_half.x + abs(rows[2][1]) * local_half.y + abs(rows[2][2]) * local_half.z,
             )
             bodies.append(_Body(obj, collider, body, center, half))
         return bodies
@@ -180,7 +180,8 @@ class PhysicsSystem(EngineSystem):
             for second in ordered[index + 1:]:
                 if second.minimum.x >= first.maximum.x:
                     break
-                if self._inverse_mass(first) + self._inverse_mass(second) <= 0.0:
+                if (self._inverse_mass(first) + self._inverse_mass(second) <= 0.0
+                        and not (first.collider.is_trigger or second.collider.is_trigger)):
                     continue
                 candidates.append((first, second))
         self.last_broadphase_candidates = len(candidates)
