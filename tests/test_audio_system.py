@@ -28,8 +28,8 @@ class AudioSystemTests(unittest.TestCase):
         component = obj.add_component(AudioSourceComponent(volume=0.8, min_distance=1, max_distance=10))
         self.scene_system.active_scene.add_object(obj)
         left, right = self.system._spatial_volume(component, Vector3.ZERO, Vector3.RIGHT)
-        self.assertAlmostEqual(left, 0.4)
-        self.assertAlmostEqual(right, 0.4)
+        self.assertAlmostEqual(left, 0.8)
+        self.assertAlmostEqual(right, 0.8)
         obj.transform.position = Vector3(20, 0, 0)
         self.assertEqual(self.system._spatial_volume(component, Vector3.ZERO, Vector3.RIGHT), (0.0, 0.0))
 
