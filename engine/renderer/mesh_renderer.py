@@ -26,7 +26,7 @@ from OpenGL.GL import (
     GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_LINEAR, GL_REPEAT,
     GL_NEAREST, GL_CLAMP_TO_BORDER, GL_TEXTURE_BORDER_COLOR,
     GL_LEQUAL, GL_LESS, GL_DEPTH_TEST, GL_BLEND, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
-    GL_POINTS, GL_TRIANGLE_STRIP, glDepthFunc, glDepthMask, glBlendFunc,
+    GL_POINTS, GL_TRIANGLE_STRIP, GL_PROGRAM_POINT_SIZE, glDepthFunc, glDepthMask, glBlendFunc,
     GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
     GL_DEPTH_BUFFER_BIT, GL_FRAMEBUFFER_COMPLETE, GL_NONE, GL_POLYGON_OFFSET_FILL,
     glActiveTexture, glBindTexture, glDeleteTextures, glGenTextures, glTexImage2D,
@@ -356,7 +356,6 @@ class MeshRenderer:
         self.environment_path: str | None = None
         self.environment_enabled = True
         self.environment_intensity = 0.35
-        self.skybox_enabled = True
         self._skybox_program = 0
         self._skybox_uniforms: dict[str, int] = {}
         self._skybox_vao = self._skybox_vbo = 0
@@ -1002,6 +1001,7 @@ class MeshRenderer:
             raise ValueError("Les données de particules doivent contenir huit valeurs par sommet.")
         count = len(data) // 8
         glEnable(GL_BLEND)
+        glEnable(GL_PROGRAM_POINT_SIZE)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glDepthMask(False)
         try:
@@ -1017,6 +1017,7 @@ class MeshRenderer:
             glBindBuffer(GL_ARRAY_BUFFER, 0)
             glDepthMask(True)
             glDisable(GL_BLEND)
+            glDisable(GL_PROGRAM_POINT_SIZE)
         return count
 
     def render_postprocess(self, width: int, height: int, elapsed_time: float,
