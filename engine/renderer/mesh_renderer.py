@@ -105,7 +105,7 @@ vec3 fresnel_schlick(float cos_theta, vec3 F0) {
 float calculate_shadow(vec4 light_space_position, vec3 N, vec3 L) {
     vec3 projected = light_space_position.xyz / max(light_space_position.w, 0.0001);
     projected = projected * 0.5 + 0.5;
-    if (projected.z > 1.0 || projected.x < 0.0 || projected.x > 1.0 ||
+    if (projected.z < 0.0 || projected.z > 1.0 || projected.x < 0.0 || projected.x > 1.0 ||
         projected.y < 0.0 || projected.y > 1.0) return 0.0;
     float bias = max(0.0015 * (1.0 - dot(N, L)), 0.00035);
     vec2 texel = 1.0 / vec2(textureSize(u_shadow_map, 0));
@@ -261,7 +261,13 @@ class MeshRenderer:
             "u_model": glGetUniformLocation(depth_program, "u_model"),
             "u_light_space": glGetUniformLocation(depth_program, "u_light_space"),
         }
-        self._create_shadow_map()
+        try:
+            self._create_shadow_map()
+        except Exception:
+            glDeleteProgram(self._shadow_program)
+            glDeleteProgram(self.program)
+            self._shadow_program = self.program = 0
+            raise
         uniform_names = (
             "u_model", "u_view", "u_projection", "u_light_space", "u_color", "u_camera_position",
             "u_base_color", "u_emissive", "u_metallic", "u_roughness",
