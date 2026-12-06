@@ -6,6 +6,8 @@ import imgui
 import pygame
 from engine.audio import AudioSystem
 from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
+from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
+from engine.gameplay.system import PlayerControllerSystem
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
@@ -23,13 +25,14 @@ class EditorUISystem(EngineSystem):
     name = "editor_ui"
     priority = 300
 
-    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None, physics_system: PhysicsSystem | None = None) -> None:
+    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None, physics_system: PhysicsSystem | None = None, player_system: PlayerControllerSystem | None = None) -> None:
         if not isinstance(scene_system, SceneSystem) or not isinstance(state, EditorState):
             raise TypeError("EditorUISystem attend un SceneSystem et un EditorState.")
         self.scene_system = scene_system
         self.state = state
         self.audio_system = audio_system
         self.physics_system = physics_system
+        self.player_system = player_system
         self._music_path = ""
         self.backend: PygameRenderer | None = None
         self._initialized = False
@@ -384,6 +387,77 @@ class EditorUISystem(EngineSystem):
                     pass
             if imgui.button("Retirer le corps rigide"):
                 obj.remove_component(RigidBodyComponent)
+        player_component = obj.get_component(PlayerControllerComponent)
+        imgui.separator()
+        imgui.text("CONTRÔLEUR JOUEUR FPS")
+        if player_component is None:
+            if imgui.button("Ajouter un contrôleur joueur"):
+                obj.add_component(PlayerControllerComponent())
+                if obj.get_component(BoxColliderComponent) is None:
+                    obj.add_component(BoxColliderComponent(Vector3(0.6, 1.8, 0.6)))
+                if obj.get_component(RigidBodyComponent) is None:
+                    obj.add_component(RigidBodyComponent(mass=70.0, linear_damping=0.0, restitution=0.0))
+        else:
+            changed, enabled = imgui.checkbox("Contrôleur actif", player_component.enabled)
+            if changed:
+                player_component.enabled = enabled
+            changed, speed = imgui.input_float("Vitesse marche", player_component.walk_speed)
+            if changed:
+                try:
+                    player_component.set_movement(speed, player_component.sprint_multiplier, player_component.jump_speed)
+                except ValueError:
+                    pass
+            changed, sprint = imgui.input_float("Multiplicateur sprint", player_component.sprint_multiplier)
+            if changed:
+                try:
+                    player_component.set_movement(player_component.walk_speed, sprint, player_component.jump_speed)
+                except ValueError:
+                    pass
+            changed, jump = imgui.input_float("Puissance saut", player_component.jump_speed)
+            if changed:
+                try:
+                    player_component.set_movement(player_component.walk_speed, player_component.sprint_multiplier, jump)
+                except ValueError:
+                    pass
+            changed, eye = imgui.input_float("Hauteur caméra", player_component.eye_height)
+            if changed:
+                try:
+                    player_component.set_view(eye, player_component.mouse_sensitivity, player_component.field_of_view)
+                except ValueError:
+                    pass
+            changed, fov = imgui.input_float("Champ de vision", player_component.field_of_view)
+            if changed:
+                try:
+                    player_component.set_view(player_component.eye_height, player_component.mouse_sensitivity, fov)
+                except ValueError:
+                    pass
+            if imgui.button("Retirer le contrôleur joueur"):
+                obj.remove_component(PlayerControllerComponent)
+
+        interactable = obj.get_component(InteractableComponent)
+        imgui.separator()
+        imgui.text("INTERACTIONS")
+        if interactable is None:
+            if imgui.button("Rendre cet objet interactif"):
+                obj.add_component(InteractableComponent())
+                if obj.get_component(BoxColliderComponent) is None:
+                    obj.add_component(BoxColliderComponent())
+        else:
+            changed, prompt = imgui.input_text("Texte interaction", interactable.prompt, 128)
+            if changed:
+                interactable.prompt = prompt.strip() or "Interagir"
+            changed, distance = imgui.input_float("Portée interaction", interactable.max_distance)
+            if changed:
+                interactable.max_distance = max(0.2, min(20.0, distance))
+            if imgui.button("Action : Porte" if interactable.action == "toggle_door" else "Action : Activer / désactiver"):
+                interactable.action = "toggle_active" if interactable.action == "toggle_door" else "toggle_door"
+            if interactable.action == "toggle_door":
+                if imgui.button("Ouvrir / fermer la porte"):
+                    interactable.interact()
+                imgui.text("État : " + ("ouverte" if interactable.is_open else "fermée"))
+            if imgui.button("Retirer l'interaction"):
+                obj.remove_component(InteractableComponent)
+
         imgui.separator()
         imgui.text("COMPOSANTS")
         if not obj.components:
@@ -397,6 +471,15 @@ class EditorUISystem(EngineSystem):
         imgui.set_next_window_position(270, max(10, height - 500))
         imgui.set_next_window_size(max(300, width - 590), 485)
         imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
+        if self.player_system is not None:
+            if self.player_system.play_mode:
+                if imgui.button("ARRÊTER LE JEU (Échap)"):
+                    self.player_system.set_play_mode(False)
+            else:
+                if imgui.button("▶ JOUER — Mode première personne"):
+                    self.player_system.set_play_mode(True)
+            imgui.same_line()
+            imgui.text(self.player_system.last_interaction)
         for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
             if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
                 self.state.set_mode(mode)
@@ -521,6 +604,10 @@ class EditorUISystem(EngineSystem):
         )
         if changed:
             self.state.set_volumetric_fog_density(fog_density)
+        if self.player_system is not None and self.player_system.play_mode:
+            if self.player_system.last_prompt:
+                imgui.text("E — " + self.player_system.last_prompt)
+            imgui.text_disabled("WASD : bouger | Maj : courir | Espace : sauter | E : interagir | Échap : quitter")
         imgui.separator()
         imgui.text("PHYSIQUE 3D")
         if self.physics_system is None:
