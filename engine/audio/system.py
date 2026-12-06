@@ -225,6 +225,8 @@ class AudioSystem(EngineSystem):
 
     def set_master_volume(self, value: float) -> None:
         self.master_volume = self._volume(value, "volume principal")
+        if self.available and self._music_path is not None:
+            pygame.mixer.music.set_volume(self.music_volume * self.master_volume)
 
     def set_bus_volume(self, bus: str, value: float) -> None:
         if bus not in self.bus_volumes:
@@ -232,7 +234,7 @@ class AudioSystem(EngineSystem):
         self.bus_volumes[bus] = self._volume(value, f"volume {bus}")
 
     def shutdown(self) -> None:
-        for channel, _, _ in self._channels.values():
+        for channel, *_ in self._channels.values():
             channel.stop()
         self._channels.clear()
         self._finished_sources.clear()
