@@ -21,11 +21,13 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 - Définir les contrats des interfaces natives et les conventions d'erreur.
 - État : audit source/CI et migrations JSON 1–7 documentés ; tests de non-régression renforcés ; collecteur CPU/mémoire Python ajouté. Les draw calls, la mémoire GPU et les scènes de référence sur GPU réels restent à instrumenter/valider manuellement.
 
-### 25 — Noyau natif C++ et navigation
+### 25 — Noyau natif C++ et navigation — réalisé, benchmark matériel restant
 - Bibliothèque C++20 indépendante du rendu.
-- A* optimisé, voisins 4/8 directions, interdiction de couper les coins, coûts configurables.
+- A* avec voisins 4/8 directions, prévention configurable du corner-cutting et coûts de terrain/diagonaux configurables.
 - Pont pybind11 optionnel et repli Python automatique.
-- Tests C++/Python identiques, benchmark reproductible.
+- Tests C++/Python du même contrat, comparaison de chemins quand l'extension est disponible.
+- Benchmark reproductible avec graine fixe, échauffement, médiane et p95 ; la CI vérifie son exécution, sans seuil de performance lié à la machine.
+- État : API et tests réalisés. Le benchmark comparatif sur machines cibles et l'optimisation par profilage restent à mener lors de l'étape 36.
 
 ### 26 — Navigation de production
 - Construction de navigation depuis géométrie/colliders, régions et obstacles dynamiques.
@@ -119,4 +121,4 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 
 ## État
 
-Les étapes 1 à 23 sont déclarées implémentées dans le README historique. Les lots 24 à 37 sont des travaux à réaliser ; leur présence dans cette roadmap ne signifie pas qu'ils sont déjà codés.
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. Les lots 26 à 37 restent à réaliser ; leur présence dans cette roadmap ne signifie pas qu'ils sont déjà codés.
