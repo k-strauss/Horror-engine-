@@ -249,6 +249,10 @@ Placer le module compilé `_horror_native` dans un emplacement présent dans `PY
 
 Le code C++ se trouve dans `native/`. Il est isolé de l'éditeur et du rendu : les prochaines migrations devront suivre le même principe, avec une API testable et un fallback tant que le port natif n'est pas validé.
 
+## Audit et mesures de performance
+
+Le lot 24 ajoute un collecteur léger accessible par `engine.metrics` (temps frame/update/render, moyenne, médiane, p95, maximum, compteurs, jauges et mémoire Python si `tracemalloc` est actif). Exemple : `engine.metrics.snapshot()`. Les compteurs draw calls et la mémoire GPU doivent encore être raccordés au backend de rendu ; voir [Audit étape 24](docs/AUDIT_ETAPE_24.md).
+
 ## Roadmap technique
 
 Le plan complet des travaux après les étapes 1 à 23 est documenté dans [ROADMAP_TECHNIQUE.md](docs/ROADMAP_TECHNIQUE.md). Il couvre l'audit, la navigation et l'IA avancées, l'animation, la physique, l'audio, le rendu, le pipeline d'assets, le runtime autonome, l'export Windows et la stabilisation.
