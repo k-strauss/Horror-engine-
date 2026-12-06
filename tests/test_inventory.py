@@ -55,7 +55,7 @@ class InventoryTests(unittest.TestCase):
             def __init__(self, target): self.target=target
             def raycast(self, *args, **kwargs): return SimpleNamespace(game_object=self.target, distance=1.0)
         player=GameObject("Joueur")
-        inventory=player.add_component(InventoryComponent(max_slots=2,stack_limit=2))
+        inventory=player.add_component(InventoryComponent(max_slots=1,stack_limit=2))
         pickup_obj=GameObject("Clé"); pickup=pickup_obj.add_component(ItemPickupComponent("key","Clé",3))
         controller=PlayerControllerSystem.__new__(PlayerControllerSystem)
         controller.play_mode=True; controller.player=player
@@ -66,6 +66,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(inventory.count("key"),2)
         self.assertEqual(pickup.quantity,1)
         self.assertTrue(pickup_obj.active)
+        inventory.max_slots=2
         self.assertTrue(controller.interact())
         self.assertEqual(inventory.count("key"),3)
         self.assertEqual(pickup.quantity,0)
