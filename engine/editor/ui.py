@@ -466,7 +466,7 @@ class EditorUISystem(EngineSystem):
                 self.audio_system.set_bus_volume("AMBIANCE", ambience)
             changed, music_volume = imgui.slider_float("Volume musique", self.audio_system.music_volume, 0.0, 1.0)
             if changed:
-                self.audio_system.music_volume = music_volume
+                self.audio_system.set_music_volume(music_volume)
             changed, music_path = imgui.input_text("Fichier musique", self._music_path, 260)
             if changed:
                 self._music_path = music_path
