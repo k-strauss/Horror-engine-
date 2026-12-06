@@ -43,6 +43,7 @@ NavigationGrid::NavigationGrid(int width, int depth)
         throw std::invalid_argument("Navigation grid is too large");
     }
     blocked_.resize(count, 0);
+    traversal_costs_.resize(count, 1.0F);
 }
 
 bool NavigationGrid::contains(GridCell cell) const noexcept {
@@ -59,13 +60,27 @@ bool NavigationGrid::is_blocked(GridCell cell) const {
     return blocked_[index(cell)] != 0;
 }
 
+float NavigationGrid::traversal_cost(GridCell cell) const {
+    if (!contains(cell)) throw std::out_of_range("Navigation cell is outside the grid");
+    return traversal_costs_[index(cell)];
+}
+
 void NavigationGrid::set_blocked(GridCell cell, bool blocked) {
     if (!contains(cell)) throw std::out_of_range("Navigation cell is outside the grid");
     blocked_[index(cell)] = blocked ? 1 : 0;
 }
 
+void NavigationGrid::set_cost(GridCell cell, float cost) {
+    if (!contains(cell)) throw std::out_of_range("Navigation cell is outside the grid");
+    if (!std::isfinite(cost) || cost < 1.0F || cost > 1000.0F) {
+        throw std::invalid_argument("Traversal cost must be finite and in [1, 1000]");
+    }
+    traversal_costs_[index(cell)] = cost;
+}
+
 void NavigationGrid::clear() noexcept {
     std::fill(blocked_.begin(), blocked_.end(), std::uint8_t{0});
+    std::fill(traversal_costs_.begin(), traversal_costs_.end(), 1.0F);
 }
 
 std::vector<GridCell> NavigationGrid::find_path(
@@ -73,10 +88,11 @@ std::vector<GridCell> NavigationGrid::find_path(
     if (!contains(start) || !contains(goal) || is_blocked(start) || is_blocked(goal)) {
         return {};
     }
-    if (start == goal) return {};
-    if (!std::isfinite(options.diagonal_cost) || options.diagonal_cost < 1.0F) {
-        throw std::invalid_argument("Diagonal cost must be finite and >= 1");
+    if (!std::isfinite(options.diagonal_cost) || options.diagonal_cost < 1.0F ||
+        options.diagonal_cost > 1000.0F) {
+        throw std::invalid_argument("Diagonal cost must be finite and in [1, 1000]");
     }
+    if (start == goal) return {};
 
     const auto count = blocked_.size();
     const auto infinity = std::numeric_limits<float>::infinity();
@@ -126,8 +142,8 @@ std::vector<GridCell> NavigationGrid::find_path(
             }
             const auto next_index = index(next);
             if (closed[next_index]) continue;
-            const float step = diagonal ? options.diagonal_cost : 1.0F;
-            const float candidate = costs[current_index] + step;
+            const float distance = diagonal ? options.diagonal_cost : 1.0F;
+            const float candidate = costs[current_index] + distance * traversal_costs_[next_index];
             if (candidate >= costs[next_index]) continue;
             costs[next_index] = candidate;
             parents[next_index] = current_index;
