@@ -80,7 +80,7 @@ La sélection 3D utilise les boîtes englobantes des maillages. Les objets séle
 
 ## Sauvegarder et charger une scène
 
-Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v7 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV), composants de lumières, audio, physique et gameplay (joueur/interactions, IA monstres, santé, inventaires, objets ramassables et serrures. Les anciennes scènes v1 à v6 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v7 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV), composants de lumières, audio, physique et gameplay (joueur/interactions, IA monstres, santé, inventaires, objets ramassables et serrures). Les anciennes scènes v1 à v6 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
 
 ## Étape 22 — IA des monstres et navigation
 
