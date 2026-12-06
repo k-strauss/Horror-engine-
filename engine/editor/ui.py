@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 import imgui
 import pygame
+from engine.audio import AudioSystem
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
@@ -21,11 +22,13 @@ class EditorUISystem(EngineSystem):
     name = "editor_ui"
     priority = 300
 
-    def __init__(self, scene_system: SceneSystem, state: EditorState) -> None:
+    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None) -> None:
         if not isinstance(scene_system, SceneSystem) or not isinstance(state, EditorState):
             raise TypeError("EditorUISystem attend un SceneSystem et un EditorState.")
         self.scene_system = scene_system
         self.state = state
+        self.audio_system = audio_system
+        self._music_path = ""
         self.backend: PygameRenderer | None = None
         self._initialized = False
         self._new_object_index = sum(1 for _ in scene_system.active_scene.iter_objects())
@@ -447,6 +450,31 @@ class EditorUISystem(EngineSystem):
         )
         if changed:
             self.state.set_volumetric_fog_density(fog_density)
+        imgui.separator()
+        imgui.text("MIXAGE AUDIO")
+        if self.audio_system is None or not self.audio_system.available:
+            imgui.text_disabled("Périphérique audio indisponible")
+        else:
+            changed, master = imgui.slider_float("Volume général", self.audio_system.master_volume, 0.0, 1.0)
+            if changed:
+                self.audio_system.set_master_volume(master)
+            changed, sfx = imgui.slider_float("Volume effets", self.audio_system.bus_volumes["SFX"], 0.0, 1.0)
+            if changed:
+                self.audio_system.set_bus_volume("SFX", sfx)
+            changed, ambience = imgui.slider_float("Volume ambiances", self.audio_system.bus_volumes["AMBIANCE"], 0.0, 1.0)
+            if changed:
+                self.audio_system.set_bus_volume("AMBIANCE", ambience)
+            changed, music_volume = imgui.slider_float("Volume musique", self.audio_system.music_volume, 0.0, 1.0)
+            if changed:
+                self.audio_system.music_volume = music_volume
+            changed, music_path = imgui.input_text("Fichier musique", self._music_path, 260)
+            if changed:
+                self._music_path = music_path
+            if imgui.button("Lire musique"):
+                self.audio_system.play_music(self._music_path)
+            imgui.same_line()
+            if imgui.button("Arrêter musique"):
+                self.audio_system.stop_music()
         imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
