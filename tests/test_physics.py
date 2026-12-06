@@ -66,6 +66,15 @@ class PhysicsTests(unittest.TestCase):
         self.assertAlmostEqual(hit.distance, 2.5)
         self.assertAlmostEqual(hit.point.z, -2.5)
 
+    def test_raycast_can_ignore_the_player_collider(self):
+        player = self.add_box("Joueur", Vector3.ZERO)
+        wall = self.add_box("Mur", Vector3(0, 0, -3))
+        hit = self.physics.raycast(
+            Vector3.ZERO, Vector3(0, 0, -1), 10, ignore_object=player
+        )
+        self.assertIsNotNone(hit)
+        self.assertIs(hit.game_object, wall)
+
     def test_raycast_can_include_triggers(self):
         self.add_box("Trigger", Vector3(0, 0, -2), trigger=True)
         self.assertIsNone(self.physics.raycast(Vector3.ZERO, Vector3(0, 0, -1), 10))
