@@ -9,6 +9,7 @@ from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyCompone
 from engine.scene import SceneSystem
 from .camera import FirstPersonCamera
 from .components import InteractableComponent, PlayerControllerComponent
+from .inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 
 
 class PlayerControllerSystem(EngineSystem):
@@ -24,6 +25,7 @@ class PlayerControllerSystem(EngineSystem):
         self._editor_camera = None
         self.player = None
         self.controller = None
+        self.inventory = None
         self.last_interaction = ""
         self.last_prompt = ""
         self.last_target = None
@@ -54,6 +56,7 @@ class PlayerControllerSystem(EngineSystem):
                 self.last_interaction = "Le joueur doit avoir un corps rigide et un collider boîte."
                 return False
             self.player, self.controller = player, controller
+            self.inventory = player.get_component(InventoryComponent)
             self.camera = FirstPersonCamera(controller.field_of_view)
             self.camera.yaw = math_yaw_from_rotation(player.transform.rotation)
             self._editor_camera = self.viewport.camera
@@ -73,7 +76,7 @@ class PlayerControllerSystem(EngineSystem):
         if self._editor_camera is not None:
             self.viewport.camera = self._editor_camera
         self._editor_camera = None
-        self.player = self.controller = None
+        self.player = self.controller = self.inventory = None
         self.last_prompt = ""
         self._jump_requested = False
         if self._mouse_captured:
@@ -117,11 +120,27 @@ class PlayerControllerSystem(EngineSystem):
         if hit is None:
             self.last_interaction = "Rien à portée."
             return False
-        component = hit.game_object.get_component(InteractableComponent)
+        target = hit.game_object
+        pickup = target.get_component(ItemPickupComponent)
+        if pickup is not None and pickup.enabled:
+            if self.inventory is None:
+                self.last_interaction = "Le joueur ne possède pas d'inventaire."
+                return False
+            added = self.inventory.add_item(pickup.item_id, pickup.quantity)
+            if added <= 0:
+                self.last_interaction = "Inventaire plein."
+                return False
+            pickup.quantity -= added
+            self.last_interaction = f"Récupéré : {pickup.display_name} x{added}"
+            if pickup.quantity <= 0:
+                target.active = False
+            return True
+        component = target.get_component(InteractableComponent)
         if component is None or not component.enabled or hit.distance > component.max_distance:
             self.last_interaction = "Cet objet n'est pas interactif."
             return False
-        self.last_interaction = component.interact()
+        locked = target.get_component(LockedDoorComponent)
+        self.last_interaction = locked.interact(self.inventory, component) if locked is not None and locked.enabled else component.interact()
         return True
 
     def update(self, delta_time: float) -> None:
@@ -162,8 +181,17 @@ class PlayerControllerSystem(EngineSystem):
         )
         target = hit.game_object if hit else None
         component = target.get_component(InteractableComponent) if target else None
-        self.last_target = target if component is not None and component.enabled and hit.distance <= component.max_distance else None
-        self.last_prompt = component.prompt if self.last_target is not None else ""
+        pickup = target.get_component(ItemPickupComponent) if target else None
+        locked = target.get_component(LockedDoorComponent) if target else None
+        if pickup is not None and pickup.enabled:
+            self.last_target = target
+            self.last_prompt = f"Ramasser {pickup.display_name} x{pickup.quantity}"
+        elif component is not None and component.enabled and hit.distance <= component.max_distance:
+            self.last_target = target
+            self.last_prompt = component.prompt + (" (verrouillée)" if locked is not None and locked.enabled and locked.locked else "")
+        else:
+            self.last_target = None
+            self.last_prompt = ""
 
 
     def shutdown(self) -> None:
