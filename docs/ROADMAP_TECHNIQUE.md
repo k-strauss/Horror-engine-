@@ -13,12 +13,13 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 
 ## Lots de développement
 
-### 24 — Audit et consolidation (prérequis)
+### 24 — Audit et consolidation (prérequis) — réalisé, avec réserves matérielles
 - Cartographier les dépendances, cycles d'import, allocations et coûts CPU/GPU.
 - Établir des scènes de référence et des tests de non-régression pour les étapes 1 à 23.
 - Vérifier le chargement/sauvegarde JSON v1 à v7 et les migrations.
 - Ajouter des mesures de temps de frame, mémoire, draw calls et nombre d'entités.
 - Définir les contrats des interfaces natives et les conventions d'erreur.
+- État : audit source/CI et migrations JSON 1–7 documentés ; tests de non-régression renforcés ; collecteur CPU/mémoire Python ajouté. Les draw calls, la mémoire GPU et les scènes de référence sur GPU réels restent à instrumenter/valider manuellement.
 
 ### 25 — Noyau natif C++ et navigation
 - Bibliothèque C++20 indépendante du rendu.
