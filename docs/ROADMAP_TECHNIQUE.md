@@ -52,9 +52,10 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 - Sérialisation des composants de scintillement au format de scène v9 ; compatibilité des scènes v1 à v8 conservée.
 - Rapport détaillé : [Phase 2](PHASE_2_REALISME_HORREUR.md).
 
-### 27 — IA avancée — correctif ciblé livré, systèmes avancés à réaliser
-- Perception sensorielle découplée (vision, audition, toucher, mémoire).
-- Utility AI et Behavior Trees avec éditeur visuel et débogueur.
+### 27 — IA avancée — socle Behavior Tree livré, systèmes avancés à réaliser
+- Framework Behavior Tree (Selector/Sequence/Condition/Action) et sélection intégrée des états de monstre : attaque, poursuite, recherche, suspicion, patrouille.
+- Progression de l'enquête sonore corrigée et couverte par tests.
+- Perception sensorielle découplée (vision, audition, toucher, mémoire), Utility AI, éditeur visuel et débogueur : à réaliser.
 - Planification d'actions, états persistants, coordination de groupe et rôles.
 - Niveaux de détail IA, budgets CPU et mises à jour échelonnées.
 - Tests déterministes, rejeu des décisions et outils de diagnostic.
