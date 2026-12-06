@@ -1,0 +1,121 @@
+# HORROR ENGINE — Roadmap technique après l'étape 23
+
+Ce document transforme les limites connues des étapes 1 à 23 en lots de développement vérifiables. Une fonctionnalité n'est considérée terminée qu'après tests automatisés, validation dans l'éditeur et vérification sur une machine cible lorsque le GPU, l'audio ou Windows sont concernés.
+
+## Principes d'architecture
+
+- **C++20** pour les chemins critiques CPU : navigation, physique, animation, gestion des entités et traitements de données volumineux.
+- **Python 3.11+** conservé pour l'éditeur, les outils, les scripts, l'itération rapide et la compatibilité des projets existants.
+- **OpenGL 3.3 minimum**, avec backend graphique isolé afin de pouvoir ajouter Vulkan ou Direct3D 12 sans réécrire le gameplay.
+- **pybind11 facultatif** pour relier les modules C++ à Python. Le moteur doit rester utilisable avec les implémentations Python de secours.
+- Formats de scène versionnés, migrations explicites et tests de compatibilité. Ne jamais ignorer silencieusement un composant inconnu.
+- Pas de réécriture globale en C++ : migrer un sous-système seulement si un profilage démontre un bénéfice et si une API stable existe.
+
+## Lots de développement
+
+### 24 — Audit et consolidation (prérequis)
+- Cartographier les dépendances, cycles d'import, allocations et coûts CPU/GPU.
+- Établir des scènes de référence et des tests de non-régression pour les étapes 1 à 23.
+- Vérifier le chargement/sauvegarde JSON v1 à v7 et les migrations.
+- Ajouter des mesures de temps de frame, mémoire, draw calls et nombre d'entités.
+- Définir les contrats des interfaces natives et les conventions d'erreur.
+
+### 25 — Noyau natif C++ et navigation
+- Bibliothèque C++20 indépendante du rendu.
+- A* optimisé, voisins 4/8 directions, interdiction de couper les coins, coûts configurables.
+- Pont pybind11 optionnel et repli Python automatique.
+- Tests C++/Python identiques, benchmark reproductible.
+
+### 26 — Navigation de production
+- Construction de navigation depuis géométrie/colliders, régions et obstacles dynamiques.
+- Requêtes asynchrones, cache de chemins, invalidation locale.
+- Pentes, escaliers, hauteur libre, rayons d'agents, plusieurs étages et liens de saut/portes.
+- Plus tard : navmesh polygonal et génération/reconstruction en arrière-plan.
+
+### 27 — IA avancée
+- Perception sensorielle découplée (vision, audition, toucher, mémoire).
+- Utility AI et Behavior Trees avec éditeur visuel et débogueur.
+- Planification d'actions, états persistants, coordination de groupe et rôles.
+- Niveaux de détail IA, budgets CPU et mises à jour échelonnées.
+- Tests déterministes, rejeu des décisions et outils de diagnostic.
+
+### 28 — Animation et créatures
+- Import squelettes/animations, blend trees, state machines, retargeting.
+- Root motion optionnel, IK pieds/mains, ragdoll et transitions de mort.
+- Animation faciale simple, événements synchronisés avec audio et gameplay.
+- LOD animation et culling.
+
+### 29 — Gameplay et inventaire
+- UI d'inventaire, drag-and-drop, équipement, raccourcis et conteneurs.
+- Interactions configurables, puzzles, serrures, codes, objectifs et quêtes.
+- Sauvegarde de progression distincte des fichiers de scène.
+- Système de checkpoints, reprise et gestion des états de mort.
+
+### 30 — Physique native
+- Profilage du solveur actuel avant migration.
+- C++20 pour broadphase, narrowphase et solveur si le profilage le justifie.
+- Colliders orientés, capsule, sphère, convexes et meshes statiques.
+- CCD, joints, matériaux physiques, couches de collision et requêtes spatiales.
+- Déterminisme raisonnable, tests de stabilité et scènes de torture.
+- Évaluer une bibliothèque éprouvée (Jolt ou Bullet) avant de maintenir un solveur maison.
+
+### 31 — Audio immersif
+- Backend audio séparé du gameplay.
+- Occlusion/obstruction par géométrie, zones acoustiques et réverbération.
+- HRTF/binaural si le backend et les licences le permettent.
+- Propagation et priorisation des voix, streaming et mélange dynamique.
+- Outils de visualisation des sources et volumes acoustiques.
+
+### 32 — Rendu moderne
+- Matériaux PBR cohérents, maps normal/roughness/metallic/AO et gestion sRGB.
+- IBL avec convolution irradiance et préfiltrage spéculaire.
+- Ombres multi-lumières, cascaded shadow maps et filtrage réglable.
+- SSAO/GTAO, profondeur de champ, motion blur et correction colorimétrique.
+- Volumétrie avec reprojection temporelle et budgets adaptatifs.
+- Render graph, gestion des ressources GPU et profils de qualité.
+- Validation visuelle sur GPU réels ; comparer les images de référence.
+
+### 33 — Pipeline d'assets et projets
+- Gestionnaire de projets, importers, métadonnées, GUID stables et base d'assets.
+- Conversion et cache des textures, modèles, sons et polices.
+- Références d'assets robustes, dépendances et détection des ressources manquantes.
+- Packaging des ressources et collecte automatique des dépendances.
+- Annulation/rétablissement et autosave de l'éditeur.
+
+### 34 — Runtime autonome
+- Séparer clairement éditeur, runtime et modules communs.
+- Démarrage sans dépendance à Dear ImGui ou aux outils de développement.
+- Chargement d'un build, gestion des scènes, configuration, logs et crash reports.
+- API de jeu stable et système de plugins contrôlé.
+
+### 35 — Export Windows
+- Builds x64 reproductibles, dépendances embarquées et installateur/ZIP.
+- Profils Debug/Development/Release, symboles et versionnement.
+- Tests sur Windows propre, GPU intégré et GPU dédié.
+- Signature et distribution seulement après validation des exigences de publication.
+
+### 36 — Qualité et performances
+- CI multi-plateforme, tests unitaires/intégration et tests de migration.
+- Sanitizers C++, analyse statique, couverture et fuzzing des fichiers de scène.
+- Benchmarks CPU/GPU, budgets de frame et tests avec beaucoup d'entités.
+- Tests manuels documentés pour OpenGL, audio, contrôleurs et Windows.
+- Politique de compatibilité et notes de version.
+
+### 37 — Première version publique
+- Gel des fonctionnalités, correction des bugs bloquants et audit sécurité.
+- Documentation utilisateur, tutoriels et projet d'exemple.
+- Démo jouable, captures, notes de version et procédure de support.
+- Critères de sortie : aucun bug bloquant connu, builds reproductibles et validation sur machines cibles.
+
+## Critères de validation de chaque lot
+
+1. Tests unitaires et intégration réussis.
+2. Pas de régression des formats de scènes antérieurs.
+3. Scène de démonstration vérifiée.
+4. Mesures avant/après pour toute optimisation.
+5. Documentation des limites restantes.
+6. CI verte ; les fonctions dépendant du matériel sont aussi testées manuellement.
+
+## État
+
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique. Les lots 24 à 37 sont des travaux à réaliser ; leur présence dans cette roadmap ne signifie pas qu'ils sont déjà codés.
