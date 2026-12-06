@@ -15,6 +15,15 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(inv.count("cle"),3)
         self.assertEqual(inv.add_item("potion",1),0)
         self.assertTrue(inv.is_full)
+
+    def test_same_item_can_use_multiple_stacks(self):
+        inv=InventoryComponent(max_slots=2,stack_limit=3)
+        self.assertEqual(inv.add_item("ammo",5),5)
+        self.assertEqual(inv.count("ammo"),5)
+        self.assertEqual(inv.used_slots,2)
+        self.assertEqual(inv.add_item("ammo",2),1)
+        self.assertEqual(inv.count("ammo"),6)
+
     def test_remove_is_atomic(self):
         inv=InventoryComponent(); inv.add_item("cle",2)
         self.assertFalse(inv.remove_item("cle",3))
@@ -46,7 +55,7 @@ class InventoryTests(unittest.TestCase):
             def __init__(self, target): self.target=target
             def raycast(self, *args, **kwargs): return SimpleNamespace(game_object=self.target, distance=1.0)
         player=GameObject("Joueur")
-        inventory=player.add_component(InventoryComponent(max_slots=1,stack_limit=2))
+        inventory=player.add_component(InventoryComponent(max_slots=2,stack_limit=2))
         pickup_obj=GameObject("Clé"); pickup=pickup_obj.add_component(ItemPickupComponent("key","Clé",3))
         controller=PlayerControllerSystem.__new__(PlayerControllerSystem)
         controller.play_mode=True; controller.player=player
@@ -57,8 +66,10 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(inventory.count("key"),2)
         self.assertEqual(pickup.quantity,1)
         self.assertTrue(pickup_obj.active)
-        self.assertFalse(controller.interact())
-        self.assertEqual(pickup.quantity,1)
+        self.assertTrue(controller.interact())
+        self.assertEqual(inventory.count("key"),3)
+        self.assertEqual(pickup.quantity,0)
+        self.assertFalse(pickup_obj.active)
 
     def test_pickup_validation(self):
         pickup=ItemPickupComponent("key","Clé",2)
