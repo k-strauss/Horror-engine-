@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import tempfile
+from uuid import UUID
 from typing import Any
 
 from engine.geometry import MeshComponent, MeshData
@@ -362,8 +363,13 @@ class SceneSerializer:
                     tuple(cls._number(v, "tiling UV") for v in uv_tiling),
                 )
                 asset_guid = component_raw.get("asset_guid")
-                if asset_guid is not None and (not isinstance(asset_guid, str) or not asset_guid.strip() or len(asset_guid) > 64):
-                    raise ValueError("Le GUID d'asset du maillage est invalide.")
+                if asset_guid is not None:
+                    if not isinstance(asset_guid, str):
+                        raise ValueError("Le GUID d'asset du maillage est invalide.")
+                    try:
+                        asset_guid = str(UUID(asset_guid))
+                    except (ValueError, AttributeError) as error:
+                        raise ValueError("Le GUID d'asset du maillage est invalide.") from error
                 component = MeshComponent(cls._read_mesh(component_raw.get("mesh")), material, asset_guid=asset_guid)
             elif component_type == "DirectionalLightComponent":
                 component = DirectionalLightComponent(
