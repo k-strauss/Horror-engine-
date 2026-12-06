@@ -25,7 +25,8 @@ from OpenGL.GL import (
     GL_RGB, GL_TEXTURE_MAX_LEVEL, GL_LINEAR_MIPMAP_LINEAR, glGenerateMipmap,
     GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_LINEAR, GL_REPEAT,
     GL_NEAREST, GL_CLAMP_TO_BORDER, GL_TEXTURE_BORDER_COLOR,
-    GL_LEQUAL, GL_LESS, glDepthFunc, glDepthMask,
+    GL_LEQUAL, GL_LESS, GL_DEPTH_TEST, GL_BLEND, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+    GL_POINTS, GL_TRIANGLE_STRIP, glDepthFunc, glDepthMask, glBlendFunc,
     GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
     GL_DEPTH_BUFFER_BIT, GL_FRAMEBUFFER_COMPLETE, GL_NONE, GL_POLYGON_OFFSET_FILL,
     glActiveTexture, glBindTexture, glDeleteTextures, glGenTextures, glTexImage2D,
@@ -273,6 +274,63 @@ void main() {
 }
 """
 
+
+PARTICLE_VERTEX_SHADER = """#version 330 core
+layout (location = 0) in vec3 a_position;
+layout (location = 1) in float a_size;
+layout (location = 2) in vec3 a_color;
+layout (location = 3) in float a_alpha;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+out vec3 v_color;
+out float v_alpha;
+void main() {
+    gl_Position = u_projection * u_view * vec4(a_position, 1.0);
+    gl_PointSize = clamp(a_size, 1.0, 24.0);
+    v_color = a_color;
+    v_alpha = a_alpha;
+}
+"""
+PARTICLE_FRAGMENT_SHADER = """#version 330 core
+in vec3 v_color;
+in float v_alpha;
+out vec4 frag_color;
+void main() {
+    vec2 centered = gl_PointCoord * 2.0 - 1.0;
+    float radius = length(centered);
+    float soft_edge = 1.0 - smoothstep(0.45, 1.0, radius);
+    if (soft_edge <= 0.01) discard;
+    frag_color = vec4(v_color, v_alpha * soft_edge);
+}
+"""
+POST_VERTEX_SHADER = """#version 330 core
+layout (location = 0) in vec2 a_position;
+layout (location = 1) in vec2 a_uv;
+out vec2 v_uv;
+void main() {
+    v_uv = a_uv;
+    gl_Position = vec4(a_position, 0.0, 1.0);
+}
+"""
+POST_FRAGMENT_SHADER = """#version 330 core
+in vec2 v_uv;
+uniform float u_time;
+uniform float u_vignette;
+uniform float u_grain;
+out vec4 frag_color;
+float random_value(vec2 point) {
+    return fract(sin(dot(point, vec2(12.9898, 78.233)) + u_time * 17.0) * 43758.5453);
+}
+void main() {
+    float edge = smoothstep(0.28, 0.78, distance(v_uv, vec2(0.5)));
+    float vignette_alpha = edge * clamp(u_vignette, 0.0, 1.0) * 0.72;
+    float noise = random_value(gl_FragCoord.xy) - 0.5;
+    float grain_alpha = max(0.0, noise) * clamp(u_grain, 0.0, 0.25) * 2.0;
+    float alpha = clamp(vignette_alpha + grain_alpha, 0.0, 0.8);
+    frag_color = vec4(vec3(0.0), alpha);
+}
+"""
+
 class MeshRenderer:
     """Compile les shaders, ombres directionnelles et buffers GPU des maillages."""
     def __init__(self) -> None:
@@ -302,6 +360,10 @@ class MeshRenderer:
         self._skybox_program = 0
         self._skybox_uniforms: dict[str, int] = {}
         self._skybox_vao = self._skybox_vbo = 0
+        self._particle_program = self._particle_vao = self._particle_vbo = 0
+        self._particle_uniforms: dict[str, int] = {}
+        self._post_program = self._post_vao = self._post_vbo = 0
+        self._post_uniforms: dict[str, int] = {}
         self.skybox_enabled = True
         self.fog_enabled = True
         self.fog_color = (0.035, 0.045, 0.065)
@@ -431,6 +493,7 @@ class MeshRenderer:
         }
         self._create_default_environment()
         self._create_skybox()
+        self._create_visual_effects()
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
@@ -853,6 +916,136 @@ class MeshRenderer:
             glDepthFunc(GL_LESS)
         return True
 
+    def _create_visual_effects(self) -> None:
+        """Prépare les shaders et buffers GPU des particules et du post-traitement."""
+        created_programs = []
+        shaders = []
+        try:
+            for vertex_source, fragment_source in (
+                (PARTICLE_VERTEX_SHADER, PARTICLE_FRAGMENT_SHADER),
+                (POST_VERTEX_SHADER, POST_FRAGMENT_SHADER),
+            ):
+                vertex = self._compile_shader(GL_VERTEX_SHADER, vertex_source)
+                fragment = self._compile_shader(GL_FRAGMENT_SHADER, fragment_source)
+                shaders.extend((vertex, fragment))
+                program = glCreateProgram()
+                glAttachShader(program, vertex)
+                glAttachShader(program, fragment)
+                glLinkProgram(program)
+                if not glGetProgramiv(program, GL_LINK_STATUS):
+                    raise RuntimeError(f"Échec de liaison d'un shader d'effet : {glGetProgramInfoLog(program)!r}")
+                created_programs.append(program)
+            self._particle_program, self._post_program = created_programs
+            self._particle_uniforms = {
+                "u_view": glGetUniformLocation(self._particle_program, "u_view"),
+                "u_projection": glGetUniformLocation(self._particle_program, "u_projection"),
+            }
+            self._post_uniforms = {
+                "u_time": glGetUniformLocation(self._post_program, "u_time"),
+                "u_vignette": glGetUniformLocation(self._post_program, "u_vignette"),
+                "u_grain": glGetUniformLocation(self._post_program, "u_grain"),
+            }
+            self._particle_vao = glGenVertexArrays(1)
+            self._particle_vbo = glGenBuffers(1)
+            glBindVertexArray(self._particle_vao)
+            glBindBuffer(GL_ARRAY_BUFFER, self._particle_vbo)
+            glBufferData(GL_ARRAY_BUFFER, 8 * 4, None, GL_DYNAMIC_DRAW)
+            stride = 8 * 4
+            glEnableVertexAttribArray(0)
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, None)
+            glEnableVertexAttribArray(1)
+            glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, stride, 12)
+            glEnableVertexAttribArray(2)
+            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride, 16)
+            glEnableVertexAttribArray(3)
+            glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, stride, 28)
+            glBindVertexArray(0)
+            post_vertices = array("f", (
+                -1.0, -1.0, 0.0, 0.0,
+                 1.0, -1.0, 1.0, 0.0,
+                -1.0,  1.0, 0.0, 1.0,
+                 1.0,  1.0, 1.0, 1.0,
+            ))
+            self._post_vao = glGenVertexArrays(1)
+            self._post_vbo = glGenBuffers(1)
+            glBindVertexArray(self._post_vao)
+            glBindBuffer(GL_ARRAY_BUFFER, self._post_vbo)
+            glBufferData(GL_ARRAY_BUFFER, post_vertices, GL_STATIC_DRAW)
+            glEnableVertexAttribArray(0)
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, None)
+            glEnableVertexAttribArray(1)
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, 8)
+            glBindVertexArray(0)
+        except Exception:
+            for program in created_programs:
+                glDeleteProgram(program)
+            for vao in (self._particle_vao, self._post_vao):
+                if vao:
+                    glDeleteVertexArrays(1, [vao])
+            for buffer_id in (self._particle_vbo, self._post_vbo):
+                if buffer_id:
+                    glDeleteBuffers(1, [buffer_id])
+            self._particle_program = self._post_program = 0
+            self._particle_vao = self._post_vao = 0
+            self._particle_vbo = self._post_vbo = 0
+            raise
+        finally:
+            for shader in shaders:
+                glDeleteShader(shader)
+
+    def render_particles(self, particles, view: Matrix4, projection: Matrix4) -> int:
+        """Dessine les particules transparentes en conservant le test de profondeur."""
+        if not self.initialized or not self._particle_program or not particles:
+            return 0
+        data = array("f", particles)
+        if len(data) % 8:
+            raise ValueError("Les données de particules doivent contenir huit valeurs par sommet.")
+        count = len(data) // 8
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(False)
+        try:
+            glUseProgram(self._particle_program)
+            glUniformMatrix4fv(self._particle_uniforms["u_view"], 1, GL_FALSE, self._matrix_data(view))
+            glUniformMatrix4fv(self._particle_uniforms["u_projection"], 1, GL_FALSE, self._matrix_data(projection))
+            glBindBuffer(GL_ARRAY_BUFFER, self._particle_vbo)
+            glBufferData(GL_ARRAY_BUFFER, data, GL_DYNAMIC_DRAW)
+            glBindVertexArray(self._particle_vao)
+            glDrawArrays(GL_POINTS, 0, count)
+        finally:
+            glBindVertexArray(0)
+            glBindBuffer(GL_ARRAY_BUFFER, 0)
+            glDepthMask(True)
+            glDisable(GL_BLEND)
+        return count
+
+    def render_postprocess(self, width: int, height: int, elapsed_time: float,
+                           vignette: float, grain: float) -> bool:
+        """Applique un vignettage et un grain subtils sur le viewport."""
+        if not self.initialized or not self._post_program or width <= 0 or height <= 0:
+            return False
+        if not (0.0 <= vignette <= 1.0 and 0.0 <= grain <= 0.25):
+            raise ValueError("Paramètres de post-traitement hors limites.")
+        if vignette == 0.0 and grain == 0.0:
+            return False
+        glDisable(GL_DEPTH_TEST)
+        glDepthMask(False)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        try:
+            glUseProgram(self._post_program)
+            glUniform1f(self._post_uniforms["u_time"], float(elapsed_time))
+            glUniform1f(self._post_uniforms["u_vignette"], float(vignette))
+            glUniform1f(self._post_uniforms["u_grain"], float(grain))
+            glBindVertexArray(self._post_vao)
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        finally:
+            glBindVertexArray(0)
+            glDisable(GL_BLEND)
+            glDepthMask(True)
+            glEnable(GL_DEPTH_TEST)
+        return True
+
     def _create_default_environment(self) -> None:
         faces = procedural_cubemap_faces(self.environment_resolution)
         self.environment_texture = self._upload_environment_faces(faces, self.environment_resolution)
@@ -1057,6 +1250,20 @@ class MeshRenderer:
             glDeleteProgram(self._skybox_program)
         self._skybox_vbo = self._skybox_vao = self._skybox_program = 0
         self._skybox_uniforms.clear()
+        for buffer_id in (self._particle_vbo, self._post_vbo):
+            if buffer_id:
+                glDeleteBuffers(1, [buffer_id])
+        for vao_id in (self._particle_vao, self._post_vao):
+            if vao_id:
+                glDeleteVertexArrays(1, [vao_id])
+        for program in (self._particle_program, self._post_program):
+            if program:
+                glDeleteProgram(program)
+        self._particle_vbo = self._post_vbo = 0
+        self._particle_vao = self._post_vao = 0
+        self._particle_program = self._post_program = 0
+        self._particle_uniforms.clear()
+        self._post_uniforms.clear()
         if self._textures:
             glDeleteTextures(len(self._textures), list(self._textures.values()))
         self._textures.clear()
