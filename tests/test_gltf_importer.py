@@ -60,6 +60,18 @@ class GltfImporterTests(unittest.TestCase):
             self.assertAlmostEqual(item.material.roughness, 0.3)
             self.assertEqual(len(item.mesh.normals), 3)
 
+    def test_dependencies_lists_external_buffers_and_rejects_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            document, _ = self._fixture(root)
+            path = root / "wall.gltf"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            self.assertEqual(GltfImporter.dependencies(path), (root / "mesh.bin",))
+            document["buffers"][0]["uri"] = "../outside.bin"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            with self.assertRaises(GltfImportError):
+                GltfImporter.dependencies(path)
+
     def test_imports_glb_binary_container(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
