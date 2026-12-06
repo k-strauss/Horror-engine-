@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from engine.core import Engine, EngineConfig
 from engine.audio import AudioSystem
+from engine.physics import PhysicsSystem
 from engine.core.engine import configure_logging
 from engine.editor import EditorState, EditorUISystem, ViewportSystem
 from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_sphere
@@ -37,11 +38,13 @@ def main() -> int:
         scene_system = SceneSystem(create_demo_scene())
         editor_state = EditorState(scene_system)
         engine.register_system(scene_system)
+        physics_system = PhysicsSystem(scene_system)
+        engine.register_system(physics_system)
         viewport = ViewportSystem(scene_system, state=editor_state)
         audio_system = AudioSystem(scene_system, listener_provider=lambda: viewport.camera)
         engine.register_system(audio_system)
         engine.register_system(viewport)
-        engine.register_system(EditorUISystem(scene_system, editor_state, audio_system=audio_system))
+        engine.register_system(EditorUISystem(scene_system, editor_state, audio_system=audio_system, physics_system=physics_system))
         engine.run()
         return 0
     except Exception as error:
