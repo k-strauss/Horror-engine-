@@ -1,0 +1,60 @@
+# Phase 1 — Fondations du moteur professionnel
+
+## Objectif
+
+Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des scènes 3D d'horreur. Cette phase consolide les systèmes déjà présents et ajoute les briques de gestion de projet et de ressources. Elle ne prétend pas livrer à elle seule une parité visuelle ou fonctionnelle avec Unity ou Unreal Engine.
+
+## Inventaire vérifié sur la branche
+
+| Domaine | État du dépôt | Réserve principale |
+|---|---|---|
+| Boucle moteur, événements, systèmes et métriques | Présent | Validation OpenGL réelle sur plusieurs GPU |
+| Mathématiques 3D, transforms et hiérarchie | Présent | Tests de scènes complexes et performances |
+| Éditeur, viewport, sélection, inspecteur et gizmos | Présent | Ergonomie et validation Windows manuelle |
+| Sérialisation de scènes versionnée v1–v8 | Présent | Migrations supplémentaires et tests de charge |
+| Géométrie procédurale et matériaux | Présent | Import de formats 3D externes |
+| Rendu OpenGL, éclairage, ombres et post-traitement | Présent | PBR/IBL encore simplifiés, validation visuelle GPU |
+| Audio 3D et effets | Présent | Occlusion et acoustique avancée non incluses |
+| Physique et contrôleur joueur | Présent | Solveur simplifié, formes et joints avancés à venir |
+| IA de base et navigation | Présent | Navigation polygonale mesh et validation grande scène |
+| Inventaire et interactions de base | Présent | Interface et systèmes de progression avancés |
+| Gestion de projets | Ajoutée dans cette consolidation | Pas encore intégrée à l'écran d'accueil de l'éditeur |
+| Base d'assets | Ajoutée dans cette consolidation | Importers FBX/glTF/EXR et cache de conversion à développer |
+
+## Nouvelles fondations livrées
+
+### Gestion de projets
+
+- Création d'un projet avec manifeste project.horror.
+- Dossiers conventionnels Assets/, Scenes/ et Builds/.
+- Ouverture et validation stricte du format et de la version.
+- Résolution des chemins confinée à la racine du projet.
+- Écriture atomique du manifeste afin d'éviter les fichiers partiellement écrits.
+
+### Base d'assets
+
+- Indexation récursive sans suivre les liens symboliques.
+- GUID stables par chemin d'asset et conservation des GUID lors des rescans.
+- Classification indicative des textures, environnements, maillages, sons, polices, shaders, scènes et données.
+- Empreinte SHA-256, taille et date de modification pour détecter les changements.
+- Import avec copie atomique et refus d'écrasement.
+- Validation des chemins pour empêcher les sorties du dossier projet.
+- Métadonnées versionnées dans .horror_assets.json.
+
+## Validation automatisée
+
+Les tests couvrent création/ouverture de projets, manifestes corrompus ou incompatibles, traversée de chemins, indexation, GUID stables, empreintes, import et base d'assets corrompue. Ils sont exécutés par le job Python de la CI via unittest discover.
+
+## Travail restant avant de qualifier la phase de « prête production »
+
+1. Connecter le ProjectManager à l'écran d'accueil et aux commandes de l'éditeur.
+2. Connecter AssetDatabase à l'inspecteur et remplacer les chemins bruts par des références GUID dans les scènes (avec migration rétrocompatible).
+3. Ajouter de vrais importers de maillages et textures, notamment glTF/GLB et HDR/EXR.
+4. Mettre en place le cache de conversion et le rechargement à chaud.
+5. Intégrer un ECS si les profils et les besoins du gameplay le justifient ; l'architecture actuelle est fondée sur GameObject/Component et ne doit pas être présentée comme un ECS natif.
+6. Valider le rendu, l'audio, les contrôleurs et les performances sur machines Windows et GPU réels.
+7. Produire des scènes de référence et mesurer CPU/GPU/mémoire avant toute optimisation.
+
+## Conclusion
+
+Les systèmes historiques des étapes 1 à 26 constituent déjà une base fonctionnelle importante. Cette consolidation ajoute le cycle de vie des projets et un premier catalogue d'assets indépendant du contexte graphique. La phase 1 est **consolidée côté code et tests automatisables**, mais elle n'est pas déclarée « sans erreur » ni équivalente à Unity/Unreal : les validations matérielles et les intégrations listées ci-dessus restent des critères de sortie obligatoires.

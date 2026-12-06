@@ -11,6 +11,15 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 - Formats de scène versionnés, migrations explicites et tests de compatibilité. Ne jamais ignorer silencieusement un composant inconnu.
 - Pas de réécriture globale en C++ : migrer un sous-système seulement si un profilage démontre un bénéfice et si une API stable existe.
 
+## Phase 1 — Fondations professionnelles
+
+Le socle existant des étapes 1 à 26 est consolidé et complété par un premier gestionnaire de projets et une base d'assets. Voir [le rapport de phase 1](PHASE_1_FONDATIONS.md).
+
+- Gestionnaire de projets : manifeste versionné, création/ouverture, dossiers Assets/Scenes/Builds et chemins confinés au projet.
+- Base d'assets : scan, GUID stables, classification indicative, SHA-256, import de fichiers et index persistant.
+- Les fonctionnalités historiques (éditeur, scènes, rendu, audio, physique, gameplay et navigation) sont conservées.
+- La phase reste conditionnée à l'intégration de ces services dans l'interface, aux importers de formats réels et aux validations sur GPU/Windows. Les limites sont explicites dans le rapport.
+
 ## Lots de développement
 
 ### 24 — Audit et consolidation (prérequis) — réalisé, avec réserves matérielles
@@ -79,12 +88,10 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 - Render graph, gestion des ressources GPU et profils de qualité.
 - Validation visuelle sur GPU réels ; comparer les images de référence.
 
-### 33 — Pipeline d'assets et projets
-- Gestionnaire de projets, importers, métadonnées, GUID stables et base d'assets.
-- Conversion et cache des textures, modèles, sons et polices.
-- Références d'assets robustes, dépendances et détection des ressources manquantes.
-- Packaging des ressources et collecte automatique des dépendances.
-- Annulation/rétablissement et autosave de l'éditeur.
+### 33 — Pipeline d'assets et projets — fondations ajoutées, intégration à poursuivre
+- Gestionnaire de projets et base d'assets locale avec GUID, classification et empreintes : première implémentation ajoutée en phase 1.
+- Importers glTF/GLB/FBX, conversion/cache des textures et sons, métadonnées et détection des ressources manquantes : à réaliser.
+- Références GUID dans les scènes, packaging des dépendances, rechargement à chaud, annulation/rétablissement et autosave : à réaliser.
 
 ### 34 — Runtime autonome
 - Séparer clairement éditeur, runtime et modules communs.
@@ -122,4 +129,4 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 
 ## État
 
-Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders, avec les réserves listées ci-dessus. Les étapes 27 à 37 restent à réaliser ; les réserves matérielles des étapes 24 à 26 demeurent à valider.
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose maintenant des fondations de gestion de projet et d'assets, sans que cela suffise à revendiquer une intégration complète ou une parité avec un moteur AAA. Les étapes 27 à 32 et 34 à 37 restent à réaliser ; l'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
