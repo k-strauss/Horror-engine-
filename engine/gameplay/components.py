@@ -101,11 +101,10 @@ class InteractableComponent(Component):
         self._closed_rotation = game_object.transform.rotation
         if self.is_open and self.action == "toggle_door":
             from engine.math import Quaternion
-            game_object.transform.rotation = (
-                self._closed_rotation * Quaternion.from_axis_angle(
-                    Vector3.UP, math.radians(self.open_angle_degrees)
-                )
-            ).normalized()
+            inverse_open = Quaternion.from_axis_angle(
+                Vector3.UP, -math.radians(self.open_angle_degrees)
+            )
+            self._closed_rotation = (game_object.transform.rotation * inverse_open).normalized()
 
     def interact(self) -> str:
         if self.game_object is None:
