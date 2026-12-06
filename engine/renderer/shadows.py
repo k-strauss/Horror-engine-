@@ -18,8 +18,9 @@ def directional_shadow_matrix(
     """
     if not isinstance(direction, Vector3) or not all(math.isfinite(v) for v in direction.to_tuple()):
         raise ValueError("La direction de l'ombre doit être un vecteur fini.")
-    if direction.length_squared() <= 1e-12:
-        raise ValueError("La direction de l'ombre ne peut pas être nulle.")
+    direction_length_squared = direction.length_squared()
+    if not math.isfinite(direction_length_squared) or direction_length_squared <= 1e-12:
+        raise ValueError("La direction de l'ombre doit avoir une longueur finie et non nulle.")
     if not isinstance(target, Vector3) or not all(math.isfinite(v) for v in target.to_tuple()):
         raise ValueError("La cible de l'ombre doit être un vecteur fini.")
     if isinstance(extent, bool) or not isinstance(extent, (int, float)):
