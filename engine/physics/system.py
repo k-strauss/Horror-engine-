@@ -3,10 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Iterable
 
 from engine.core.system import EngineSystem
-from engine.math import Matrix4, Vector3
+from engine.math import Vector3
 from engine.scene import GameObject, SceneSystem
 from .components import BoxColliderComponent, RigidBodyComponent
 
@@ -125,7 +124,6 @@ class PhysicsSystem(EngineSystem):
             body = obj.get_component(RigidBodyComponent)
             if body is not None and not body.enabled:
                 body = None
-            world_scale = obj.world_matrix().transform_vector(Vector3.ONE)
             # Les échelles monde sont récupérées par les longueurs des axes.
             matrix = obj.world_matrix()
             rows = matrix.rows
