@@ -18,7 +18,9 @@ struct OpenNode {
 struct LowestScoreFirst {
     bool operator()(const OpenNode& a, const OpenNode& b) const noexcept {
         if (a.score != b.score) return a.score > b.score;
-        return a.cost < b.cost;
+        if (a.cost != b.cost) return a.cost > b.cost;
+        if (a.cell.z != b.cell.z) return a.cell.z > b.cell.z;
+        return a.cell.x > b.cell.x;
     }
 };
 
