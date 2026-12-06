@@ -47,6 +47,33 @@ class SceneSerializationTests(unittest.TestCase):
         self.assertIs(child.parent, root)
         self.assertEqual(child.get_component(MeshComponent).mesh.triangle_count, 2)
 
+    def test_mesh_asset_guid_round_trip_and_validation(self):
+        scene = Scene("Asset GUID")
+        obj = GameObject("Mur")
+        obj.add_component(MeshComponent(create_cube(), asset_guid="a" * 36))
+        scene.add_object(obj)
+        data = SceneSerializer.to_dict(scene)
+        component = data["scene"]["objects"][0]["components"][0]
+        self.assertEqual(component["asset_guid"], "a" * 36)
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.find_by_name("Mur")[0].get_component(MeshComponent).asset_guid, "a" * 36)
+        component["asset_guid"] = "../outside"
+        with self.assertRaises(ValueError):
+            SceneSerializer.from_dict(data)
+
+    def test_horror_flicker_component_round_trip(self):
+        from engine.gameplay.horror import HorrorLightFlickerComponent
+        scene = Scene("Lumière instable")
+        lamp = GameObject("Lampe")
+        lamp.add_component(PointLightComponent(intensity=12.0))
+        lamp.add_component(HorrorLightFlickerComponent(strength=0.55, frequency=9.0, seed=42))
+        scene.add_object(lamp)
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 9)
+        restored = SceneSerializer.from_dict(data)
+        flicker = restored.find_by_name("Lampe")[0].get_component(HorrorLightFlickerComponent)
+        self.assertEqual((flicker.strength, flicker.frequency, flicker.seed), (0.55, 9.0, 42))
+
     def test_round_trip_preserves_material_and_light_components(self):
         scene = Scene("Éclairage PBR")
         mesh_object = GameObject("Métal")
@@ -65,7 +92,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
