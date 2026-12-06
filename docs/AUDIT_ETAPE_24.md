@@ -7,8 +7,8 @@ Audit réalisé sur la branche `develop/engine-roadmap-native-core` à partir de
 ## Résultats vérifiés
 
 - Les étapes 1 à 23 disposent de leurs documents de référence dans `docs/`; le README récapitule leurs fonctions et limites.
-- La sérialisation des scènes est centralisée dans `engine/scene/serialization.py`, version courante 7.
-- Le chargeur accepte explicitement les versions 1 à 7 et rejette les versions inconnues ainsi que les composants non sérialisés.
+- La sérialisation des scènes est centralisée dans `engine/scene/serialization.py`, version courante 8.
+- Le chargeur accepte explicitement les versions 1 à 8 et rejette les versions inconnues ainsi que les composants non sérialisés.
 - L'écriture JSON est atomique (fichier temporaire, flush/fsync, remplacement) et des limites de taille, profondeur, objets et sommets sont appliquées.
 - Les modules de gameplay exposent joueur, interactions, inventaire, IA, santé et navigation.
 - La branche a déjà passé les jobs Python, extension Python/C++ et tests C++ du workflow natif. Le run le plus récent au moment de cet audit est vert.
@@ -18,7 +18,7 @@ Audit réalisé sur la branche `develop/engine-roadmap-native-core` à partir de
 
 - Validation explicite de l'état de l'inventaire avant les opérations et la sérialisation.
 - Nouvelle méthode `InventoryComponent.set_limits()` : empêche de réduire les emplacements ou de modifier la taille des piles au point d'invalider les objets stockés.
-- Tests supplémentaires sur les versions de scène 1 à 7, les limites d'inventaire, les identifiants/quantités invalides et les données JSON malformées.
+- Tests supplémentaires sur les versions de scène 1 à 7 (compatibilité historique ; v8 ajoute la navigation), les limites d'inventaire, les identifiants/quantités invalides et les données JSON malformées.
 - Ajout d'un profiler CPU à fenêtre glissante : temps de frame, update, render, moyenne, médiane, p95, maximum et mémoire Python si tracemalloc est actif.
 
 ## Dépendances et contrats
@@ -47,7 +47,7 @@ Audit réalisé sur la branche `develop/engine-roadmap-native-core` à partir de
 | 20 | Colliders AABB, corps rigides et raycasts | Stabilité physique en scènes complexes |
 | 21 | Contrôleur FPS et interactions | Contrôleur Windows, souris, pentes/escaliers |
 | 22 | IA, perception, bruit et A* | Navigation manuelle, pas de navmesh |
-| 23 | Inventaire, ramassage, clés, portes, JSON v7 | Pas d'UI grille/containers/progression séparée |
+| 23 | Inventaire, ramassage, clés, portes, JSON v8 (inventaire introduit en v7) | Pas d'UI grille/containers/progression séparée |
 
 ## Critères de sortie
 
