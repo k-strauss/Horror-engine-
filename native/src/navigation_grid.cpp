@@ -28,9 +28,10 @@ float heuristic(GridCell a, GridCell b, bool diagonal, float diagonal_cost) {
     const auto dx = static_cast<float>(std::abs(a.x - b.x));
     const auto dz = static_cast<float>(std::abs(a.z - b.z));
     if (!diagonal) return dx + dz;
+    const auto effective_diagonal_cost = std::min(diagonal_cost, 2.0F);
     const auto diagonal_steps = std::min(dx, dz);
     const auto straight_steps = std::max(dx, dz) - diagonal_steps;
-    return diagonal_steps * diagonal_cost + straight_steps;
+    return diagonal_steps * effective_diagonal_cost + straight_steps;
 }
 
 } // namespace
