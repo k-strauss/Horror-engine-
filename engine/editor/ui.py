@@ -18,7 +18,7 @@ from engine.material import Material
 from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
 from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
-from engine.assets import AssetDatabase, GltfImporter
+from engine.assets import AssetDatabase, AssetResolver, GltfImporter
 from engine.project import ProjectManager
 from .editor_state import EditorState
 
@@ -50,6 +50,7 @@ class EditorUISystem(EngineSystem):
         self._project_manifest = ""
         self._project = None
         self._asset_database: AssetDatabase | None = None
+        self._asset_resolver: AssetResolver | None = None
         self._project_status = "Aucun projet ouvert — mode scène autonome"
         self._model_import_path = ""
 
@@ -83,6 +84,10 @@ class EditorUISystem(EngineSystem):
     def _load_scene(self) -> None:
         try:
             scene = SceneSerializer.load(self._scene_path)
+            if self._asset_resolver is not None:
+                report = self._asset_resolver.resolve_scene(scene)
+                if report.unresolved:
+                    self._project_status = f"Références d'assets non résolues : {len(report.unresolved)}"
             self.scene_system.set_active_scene(scene)
             self.state.select(None)
             self._new_object_index = sum(1 for _ in scene.iter_objects())
@@ -99,6 +104,7 @@ class EditorUISystem(EngineSystem):
             assets.scan()
             self._project = project
             self._asset_database = assets
+            self._asset_resolver = AssetResolver(assets)
             self._project_manifest = str(project.manifest_path)
             self._scene_path = str(project.resolve(project.default_scene))
             SceneSerializer.save(self.scene_system.active_scene, self._scene_path)
@@ -119,6 +125,9 @@ class EditorUISystem(EngineSystem):
             scene_path = project.resolve(project.default_scene)
             if scene_path.is_file():
                 scene = SceneSerializer.load(scene_path)
+                report = self._asset_resolver.resolve_scene(scene)
+                if report.unresolved:
+                    self._project_status = f"Projet ouvert avec {len(report.unresolved)} référence(s) d'asset non résolue(s)"
                 self.scene_system.set_active_scene(scene)
                 self.state.select(None)
                 self._new_object_index = sum(1 for _ in scene.iter_objects())
