@@ -66,10 +66,14 @@ class ProjectPackager:
                 continue
             for current, dirs, files in os.walk(folder, followlinks=False):
                 current_path = Path(current)
-                dirs[:] = sorted(
-                    name for name in dirs
-                    if name not in _EXCLUDED_PARTS and not (current_path / name).is_symlink()
-                )
+                kept_dirs = []
+                for name in sorted(dirs):
+                    candidate = current_path / name
+                    if candidate.is_symlink():
+                        raise ValueError(f"Les liens symboliques ne sont pas autorisés dans un build : {candidate}")
+                    if name not in _EXCLUDED_PARTS:
+                        kept_dirs.append(name)
+                dirs[:] = kept_dirs
                 for name in sorted(files):
                     path = current_path / name
                     if path.is_symlink() or not path.is_file():
