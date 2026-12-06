@@ -27,6 +27,7 @@ from OpenGL.GL import (
     glTexParameteri, glTexParameterfv, glUniform1f, glUniform1i, glUniform2f,
     glGenFramebuffers, glBindFramebuffer, glFramebufferTexture2D,
     glCheckFramebufferStatus, glDrawBuffer, glReadBuffer, glViewport, glClear,
+    glDeleteFramebuffers,
 )
 from engine.geometry import MeshData
 from engine.material import Material
