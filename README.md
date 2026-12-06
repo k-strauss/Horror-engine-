@@ -21,10 +21,11 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 9 : création dans l'éditeur de cubes, sphères, cylindres, sols, murs, portes, repères de lumière/caméra et prototype de monstre.
 - [x] Étape 10 : gestionnaire de sélection simple/multiple, Ctrl + clic, désélection, contours filaires et suppression groupée.
 - [x] Étape 11 : gizmos améliorés, modes visuels Déplacer/Tourner/Échelle, repères Local/Monde, accrochage et calculs de manipulation testés.
+- [x] Étape 12 : matériaux PBR simplifiés, textures albedo UV, lumières ponctuelles/directionnelles, inspecteur et sauvegarde JSON v2 compatible v1.
 
 ### Conversations suivantes
 
-- Rendu 3D réaliste, matériaux PBR, lumières, ombres et brouillard.
+- Ombres portées, éclairage indirect, HDRI/IBL, maps de normales et de rugosité, brouillard et post-traitement.
 - Physique, audio 3D et systèmes d'horreur.
 - Compilation du moteur Windows et export des jeux créés.
 
@@ -47,7 +48,7 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie ; Ctrl + clic ajoute/retire des objets ; clic dans le vide désélectionne tout.
 - **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
 - **Panneau Hiérarchie** : créer les neuf catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière, caméra, monstre), supprimer la sélection, sauvegarder ou charger une scène JSON.
-- **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation et échelle.
+- **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation, échelle, matériau PBR et paramètres des lumières.
 - **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ. Les poignées changent selon le mode : flèches, anneaux ou poignées d'échelle.
 - **Repère** : Local oriente les axes selon l'objet et sa hiérarchie ; Monde utilise les axes globaux. Le gizmo d'échelle reste en repère local pour éviter de promettre une échelle monde non uniforme incorrecte.
 - **Accrochage** : option désactivée par défaut ; lorsqu'elle est activée, le déplacement s'aligne sur 0,25 unité, la rotation sur 15° et l'échelle sur 0,1.
@@ -112,6 +113,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 9 — Création d'objets et prefabs](docs/ETAPE_09_CREATION_OBJETS.md)
 - [Étape 10 — Gestionnaire de sélection](docs/ETAPE_10_GESTION_SELECTION.md)
 - [Étape 11 — Gizmos de transformation](docs/ETAPE_11_GIZMOS_TRANSFORMATION.md)
+- [Étape 12 — Matériaux, textures et éclairage](docs/ETAPE_12_MATERIAUX_TEXTURES_ECLAIRAGE.md)
 
 ## Structure actuelle
 
@@ -123,6 +125,7 @@ HORROR-ENGINE/
 │   ├── core/
 │   ├── editor/
 │   ├── renderer/
+│   ├── material.py
 │   ├── geometry/
 │   ├── math/
 │   └── scene/
