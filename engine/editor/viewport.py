@@ -6,7 +6,7 @@ from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
 from engine.math import Quaternion, Vector3, Vector4
 from engine.renderer import MeshRenderer
-from engine.scene import SceneSystem
+from engine.scene import DirectionalLightComponent, PointLightComponent, SceneSystem
 from .camera import EditorCamera
 from .editor_state import EditorState
 from .picking import ray_aabb_distance
@@ -252,6 +252,27 @@ class ViewportSystem(EngineSystem):
         if horizontal or forward or vertical:
             self.camera.move(horizontal, forward, vertical, delta_time)
 
+    def _collect_lighting(self):
+        """Récupère les lumières actives de la scène, sans dépendance au renderer."""
+        directional = None
+        points = []
+        for obj in self.scene_system.active_scene.iter_objects():
+            if not obj.active:
+                continue
+            direction_component = obj.get_component(DirectionalLightComponent)
+            if direction_component is not None and direction_component.enabled and directional is None:
+                direction = obj.world_matrix().transform_direction(direction_component.direction).normalized()
+                directional = (direction, direction_component.color, direction_component.intensity)
+            point_component = obj.get_component(PointLightComponent)
+            if point_component is not None and point_component.enabled and len(points) < 8:
+                points.append((
+                    obj.world_position,
+                    point_component.color,
+                    point_component.intensity,
+                    point_component.range,
+                ))
+        return directional, tuple(points)
+
     def render(self) -> None:
         if not self.engine:
             return
@@ -260,6 +281,7 @@ class ViewportSystem(EngineSystem):
         view = self.camera.view_matrix()
         projection = self.camera.projection_matrix(width, height)
         self.renderer.render_grid(view, projection)
+        directional_light, point_lights = self._collect_lighting()
 
         def draw_branch(game_object) -> None:
             if not game_object.active:
@@ -269,7 +291,13 @@ class ViewportSystem(EngineSystem):
                 selected = self.state.is_selected_or_child(game_object)
                 color = (1.0, 0.62, 0.12) if selected else (0.72, 0.76, 0.82)
                 model = game_object.world_matrix()
-                self.renderer.draw(component.mesh, model, view, projection, color)
+                self.renderer.draw(
+                    component.mesh, model, view, projection, color,
+                    material=component.material,
+                    camera_position=self.camera.position,
+                    directional_light=directional_light,
+                    point_lights=point_lights,
+                )
                 if selected:
                     outline_color = (1.0, 0.78, 0.18) if self.state.is_selected(game_object) else (0.25, 0.82, 1.0)
                     self.renderer.draw_outline(component.mesh, model, view, projection, outline_color)
