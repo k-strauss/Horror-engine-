@@ -17,6 +17,12 @@ _EXPORTS = {
     "LockedDoorComponent": (".inventory", "LockedDoorComponent"),
     "HorrorLightFlickerComponent": (".horror", "HorrorLightFlickerComponent"),
     "HorrorDirectorSystem": (".horror", "HorrorDirectorSystem"),
+    "BehaviorTree": (".behavior_tree", "BehaviorTree"),
+    "NodeStatus": (".behavior_tree", "NodeStatus"),
+    "ConditionNode": (".behavior_tree", "ConditionNode"),
+    "ActionNode": (".behavior_tree", "ActionNode"),
+    "SequenceNode": (".behavior_tree", "SequenceNode"),
+    "SelectorNode": (".behavior_tree", "SelectorNode"),
 }
 
 __all__ = list(_EXPORTS)
