@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <utility>
 #include <vector>
 
 namespace horror {
@@ -27,7 +26,9 @@ public:
     [[nodiscard]] int depth() const noexcept { return depth_; }
     [[nodiscard]] bool contains(GridCell cell) const noexcept;
     [[nodiscard]] bool is_blocked(GridCell cell) const;
+    [[nodiscard]] float traversal_cost(GridCell cell) const;
     void set_blocked(GridCell cell, bool blocked = true);
+    void set_cost(GridCell cell, float cost);
     void clear() noexcept;
 
     // Returns cells after start, including goal. Empty means no path or start == goal.
@@ -40,6 +41,7 @@ private:
     int width_;
     int depth_;
     std::vector<std::uint8_t> blocked_;
+    std::vector<float> traversal_costs_;
 };
 
 } // namespace horror
