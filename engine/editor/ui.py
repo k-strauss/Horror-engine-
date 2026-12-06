@@ -148,7 +148,10 @@ class EditorUISystem(EngineSystem):
             return
         try:
             records = self._asset_database.scan()
-            self._project_status = f"Index assets actualisé : {len(records)} ressource(s)"
+            report = self._asset_resolver.resolve_scene(self.scene_system.active_scene) if self._asset_resolver is not None else None
+            reloaded = report.resolved if report is not None else 0
+            unresolved = len(report.unresolved) if report is not None else 0
+            self._project_status = f"Index actualisé : {len(records)} asset(s), {reloaded} maillage(s) résolu(s), {unresolved} erreur(s)"
         except (OSError, TypeError, ValueError) as error:
             self._project_status = f"Erreur index assets : {error}"
             LOGGER.exception("Impossible d'actualiser la base d'assets.")
