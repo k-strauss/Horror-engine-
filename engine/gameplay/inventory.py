@@ -24,7 +24,7 @@ class InventoryComponent(Component):
         self.stack_limit = _quantity(stack_limit, "Taille de pile", 999)
         self.items = {}
     @property
-    def used_slots(self): return len(self.items)
+    def used_slots(self): return sum((amount + self.stack_limit - 1) // self.stack_limit for amount in self.items.values())
     @property
     def is_full(self): return self.used_slots >= self.max_slots
     def count(self, item_id): return self.items.get(_item_id(item_id), 0)
@@ -33,8 +33,11 @@ class InventoryComponent(Component):
     def add_item(self, item_id, quantity=1):
         key = _item_id(item_id); quantity = _quantity(quantity)
         current = self.items.get(key, 0)
-        if current == 0 and self.is_full: return 0
-        added = min(quantity, self.stack_limit-current)
+        free_slots = max(0, self.max_slots - self.used_slots)
+        remainder = current % self.stack_limit
+        room_in_last_stack = self.stack_limit - remainder if current and remainder else 0
+        capacity = room_in_last_stack + free_slots * self.stack_limit
+        added = min(quantity, capacity)
         if added: self.items[key] = current + added
         return added
     def remove_item(self, item_id, quantity=1):
