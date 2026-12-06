@@ -32,9 +32,13 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 20 : physique 3D à pas fixe, gravité, corps rigides dynamiques/cinématiques, colliders AABB, collisions, impulsions, rebond, frottement simplifié, déclencheurs, raycasts et inspecteur physique ; scènes JSON v4 compatibles v1/v2/v3.
 - [x] Étape 21 : mode de jeu FPS, caméra première personne, déplacements AZERTY/QWERTY, sprint, saut, capture souris, raycast d'interaction, portes ouvrables, objets activables, HUD et sauvegarde JSON v5 compatible v1 à v4.
 - [x] Étape 22 : IA des monstres (patrouille, suspicion, recherche, poursuite, attaque), perception visuelle, audition, santé, navigation A* sur grille XZ et sauvegarde JSON v6.
-- [x] Étape 23 : inventaire à emplacements et piles, objets ramassables, clés, portes verrouillées, consommation optionnelle des clés, inspecteur et sauvegarde JSON v7 compatible v1 à v6.
+- [x] Étape 23 : inventaire à emplacements et piles, objets ramassables, clés, portes verrouillées, consommation optionnelle des clés, inspecteur et sauvegarde JSON v8 compatible v1 à v7 (inventaire introduit en v7).
 
 ### Conversations suivantes
+
+- [x] Étape 24 : audit de code et CI, consolidation des migrations et mesures CPU/mémoire ; réserves GPU/Windows documentées.
+- [x] Étape 25 : noyau C++20, A* pondéré, binding pybind11 facultatif, fallback Python et benchmark reproductible.
+- [x] Étape 26 : navigation multi-couches depuis colliders, régions, obstacles runtime, cache, requêtes asynchrones et liens inter-étages ; bake polygonal depuis les meshes encore à faire.
 
 - Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, maps de normales et de rugosité, brouillard volumétrique, profondeur de champ, motion blur, SSAO, brouillard volumétrique haute qualité à résolution adaptative, temporal reprojection et pipeline d'éclairage global.
 - IA des ennemis, navigation et systèmes de gameplay d'horreur.
