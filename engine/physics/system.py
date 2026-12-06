@@ -131,7 +131,7 @@ class PhysicsSystem(EngineSystem):
             sy = math.sqrt(sum(rows[r][1] ** 2 for r in range(3)))
             sz = math.sqrt(sum(rows[r][2] ** 2 for r in range(3)))
             scale = Vector3(sx, sy, sz)
-            center = obj.world_position + collider.offset
+            center = matrix.transform_point(collider.offset)
             half = Vector3(
                 collider.size.x * scale.x * 0.5,
                 collider.size.y * scale.y * 0.5,
