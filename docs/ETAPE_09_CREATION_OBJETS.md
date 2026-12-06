@@ -50,7 +50,7 @@ Types acceptés : `cube`, `sphere`, `cylinder`, `floor`, `wall`, `door`, `light`
 ## Détails techniques
 
 - `engine/geometry/primitives.py` : ajout de `create_cylinder(radius, height, segments)`.
-- `engine/editor/object_factory.py` : construction des neuf catégories d'objets.
+- `engine/editor/object_factory.py` : construction des dix catégories d'objets.
 - `engine/editor/ui.py` : boutons de création et sélection automatique.
 - `tests/test_geometry.py` : validation de la topologie, des bornes et des normales du cylindre.
 - `tests/test_object_factory.py` : couverture des catégories, prefabs, erreurs et aller-retour JSON.
