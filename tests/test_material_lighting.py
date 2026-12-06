@@ -2,6 +2,7 @@
 import unittest
 
 from engine.material import Material
+from engine.renderer.material import Material as RendererMaterial
 from engine.math import Vector3
 from engine.geometry import create_cube
 from engine.renderer import MeshRenderer
@@ -17,6 +18,7 @@ class MaterialTests(unittest.TestCase):
         self.assertEqual(material.metallic, 0.0)
         self.assertEqual(material.roughness, 0.72)
         self.assertIsNone(material.texture_path)
+        self.assertIs(RendererMaterial, Material)
 
     def test_material_parameters_are_validated(self):
         with self.assertRaises(ValueError):
@@ -27,6 +29,8 @@ class MaterialTests(unittest.TestCase):
             Material(base_color=(1.0, float("nan"), 0.0))
         with self.assertRaises(ValueError):
             Material(texture_path=" ")
+        with self.assertRaises(ValueError):
+            Material(uv_tiling=(1.0, float("inf")))
 
 
 class LightComponentTests(unittest.TestCase):
@@ -52,6 +56,23 @@ class LightComponentTests(unittest.TestCase):
         self.assertEqual(len(points), 8)
         self.assertEqual(points[0][2:], (2.0, 6.0))
 
+    def test_inactive_hierarchy_and_disabled_lights_are_ignored(self):
+        scene = Scene("Lumières inactives")
+        inactive_parent = GameObject("Parent inactif")
+        inactive_parent.active = False
+        hidden_light = GameObject("Lumière masquée")
+        hidden_light.add_component(PointLightComponent())
+        inactive_parent.add_child(hidden_light)
+        scene.add_object(inactive_parent)
+        disabled_light = GameObject("Lumière désactivée")
+        component = disabled_light.add_component(PointLightComponent())
+        component.enabled = False
+        scene.add_object(disabled_light)
+        viewport = ViewportSystem(SceneSystem(scene))
+        directional, points = viewport._collect_lighting()
+        self.assertIsNone(directional)
+        self.assertEqual(points, ())
+
     def test_point_light_values(self):
         light = PointLightComponent((0.2, 0.4, 1.0), 25.0, 12.0)
         self.assertEqual(light.color, (0.2, 0.4, 1.0))
@@ -69,6 +90,12 @@ class LightComponentTests(unittest.TestCase):
             PointLightComponent(range=0)
         with self.assertRaises(ValueError):
             DirectionalLightComponent(Vector3.ZERO)
+        with self.assertRaises(ValueError):
+            DirectionalLightComponent(Vector3(float("nan"), 0.0, 0.0))
+        with self.assertRaises(ValueError):
+            PointLightComponent(color=(True, 0.0, 0.0))
+        with self.assertRaises(ValueError):
+            PointLightComponent(color=("1.0", 0.0, 0.0))
 
 
 if __name__ == "__main__":
