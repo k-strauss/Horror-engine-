@@ -7,7 +7,7 @@ from pathlib import Path
 from engine.geometry import MeshComponent, create_cube, create_plane
 from engine.material import Material
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, Scene
+from engine.scene import AudioSourceComponent, BoxColliderComponent, DirectionalLightComponent, GameObject, PointLightComponent, RigidBodyComponent, Scene
 from engine.scene.serialization import SceneSerializer
 
 
@@ -65,7 +65,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 3)
+        self.assertEqual(data["version"], 4)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
@@ -180,6 +180,46 @@ class SceneSerializationTests(unittest.TestCase):
             parsed = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(parsed["format"], "horror_engine_scene")
             self.assertFalse(any(item.suffix == ".tmp" for item in path.parent.iterdir()))
+
+
+    def test_physics_components_round_trip(self):
+        scene = Scene("Physique")
+        crate = GameObject("Caisse", Transform(position=Vector3(1, 2, 3)))
+        crate.add_component(BoxColliderComponent(
+            Vector3(2, 3, 4), offset=Vector3(0, 0.5, 0), is_trigger=True
+        ))
+        crate.add_component(RigidBodyComponent(
+            mass=4.5, use_gravity=False, is_kinematic=True,
+            restitution=0.8, friction=0.25, linear_damping=0.4,
+            velocity=Vector3(1, 2, 3),
+        ))
+        scene.add_object(crate)
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 4)
+        restored = SceneSerializer.from_dict(data)
+        result = restored.find_by_name("Caisse")[0]
+        collider = result.get_component(BoxColliderComponent)
+        body = result.get_component(RigidBodyComponent)
+        self.assertEqual(collider.size, Vector3(2, 3, 4))
+        self.assertEqual(collider.offset, Vector3(0, 0.5, 0))
+        self.assertTrue(collider.is_trigger)
+        self.assertEqual(body.mass, 4.5)
+        self.assertFalse(body.use_gravity)
+        self.assertTrue(body.is_kinematic)
+        self.assertEqual(body.velocity, Vector3(1, 2, 3))
+
+    def test_version_three_audio_scenes_remain_supported(self):
+        scene = Scene("Audio v3")
+        obj = GameObject("Source")
+        obj.add_component(AudioSourceComponent("ambiance.wav"))
+        scene.add_object(obj)
+        data = SceneSerializer.to_dict(scene)
+        data["version"] = 3
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(
+            restored.find_by_name("Source")[0].get_component(AudioSourceComponent).sound_path,
+            "ambiance.wav",
+        )
 
 
 if __name__ == "__main__":
