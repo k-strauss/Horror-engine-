@@ -220,3 +220,35 @@ HORROR-ENGINE/
 ## Licence
 
 Aucune licence open source n'est encore définie. Ne pas redistribuer le code avant clarification de la licence.
+
+
+## Noyau natif C++ (accélération facultative)
+
+Le premier sous-système natif est la navigation A* sur grille. Le moteur conserve un repli Python : l'extension C++ est utilisée lorsqu'elle est compilée et importable, sinon l'algorithme Python continue de fonctionner. Cela évite de rendre l'installation standard dépendante d'un compilateur C++.
+
+### Construire et tester le noyau C++ (Linux/macOS/Windows)
+
+Prérequis : CMake 3.20+ et un compilateur C++20 (Visual Studio 2022, Clang ou GCC récent).
+
+```powershell
+cmake -S native -B build/native -DHORROR_BUILD_PYTHON=OFF -DHORROR_BUILD_TESTS=ON
+cmake --build build/native --config Release
+ctest --test-dir build/native -C Release --output-on-failure
+```
+
+### Construire l'extension Python facultative
+
+```powershell
+python -m pip install -r requirements-native.txt
+$pybind = python -m pybind11 --cmakedir
+cmake -S native -B build/native-python -DCMAKE_PREFIX_PATH=$pybind -DHORROR_BUILD_PYTHON=ON
+cmake --build build/native-python --config Release
+```
+
+Placer le module compilé `_horror_native` dans un emplacement présent dans `PYTHONPATH` (ou dans le paquet moteur) pour activer automatiquement l'accélération. Sans module, le backend Python reste utilisé.
+
+Le code C++ se trouve dans `native/`. Il est isolé de l'éditeur et du rendu : les prochaines migrations devront suivre le même principe, avec une API testable et un fallback tant que le port natif n'est pas validé.
+
+## Roadmap technique
+
+Le plan complet des travaux après les étapes 1 à 23 est documenté dans [ROADMAP_TECHNIQUE.md](docs/ROADMAP_TECHNIQUE.md). Il couvre l'audit, la navigation et l'IA avancées, l'animation, la physique, l'audio, le rendu, le pipeline d'assets, le runtime autonome, l'export Windows et la stabilisation.
