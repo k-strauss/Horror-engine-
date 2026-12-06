@@ -121,6 +121,7 @@ class EditorUISystem(EngineSystem):
             assets.scan()
             self._project = project
             self._asset_database = assets
+            self._asset_resolver = AssetResolver(assets)
             self._project_manifest = str(project.manifest_path)
             scene_path = project.resolve(project.default_scene)
             if scene_path.is_file():
@@ -136,7 +137,8 @@ class EditorUISystem(EngineSystem):
                 SceneSerializer.save(self.scene_system.active_scene, scene_path)
                 self._file_status = f"Scène initiale créée : {scene_path}"
             self._scene_path = str(scene_path)
-            self._project_status = f"Projet ouvert : {project.root}"
+            unresolved_count = len(report.unresolved) if scene_path.is_file() else 0
+            self._project_status = f"Projet ouvert : {project.root} ({unresolved_count} référence(s) non résolue(s))"
         except (OSError, TypeError, ValueError, KeyError) as error:
             self._project_status = f"Erreur ouverture projet : {error}"
             LOGGER.exception("Impossible d'ouvrir le projet.")
