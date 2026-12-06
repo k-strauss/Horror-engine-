@@ -27,10 +27,11 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 15 : éclairage indirect IBL par environnement cubemap, chargement de panoramas équirectangulaires PNG/JPG, génération des six faces et mipmaps, éclairage diffus ambiant, réflexions spéculaires approximées et réglages dans l'éditeur.
 - [x] Étape 16 : affichage du panorama en skybox cubemap, brouillard atmosphérique de distance avec couleur et portée réglables, contrôles dans l'éditeur et nettoyage des ressources GPU.
 - [x] Étape 17 : particules GPU d'ambiance (poussière, fumée, braises), vignettage et grain cinématographique en overlay, réglages dans l'éditeur, simulation déterministe testée et nettoyage OpenGL.
+- [x] Étape 18 : pipeline HDR avec framebuffer couleur/profondeur redimensionnable, extraction des hautes lumières, bloom flouté en deux passes, composition tonemappée, brouillard volumétrique ray-marché avec profondeur et réglages dans l'éditeur.
 
 ### Conversations suivantes
 
-- Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, maps de normales et de rugosité, brouillard volumétrique, bloom, profondeur de champ et pipeline de post-traitement HDR.
+- Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, maps de normales et de rugosité, brouillard volumétrique, profondeur de champ, motion blur, SSAO, brouillard volumétrique haute qualité à résolution adaptative, temporal reprojection et pipeline d'éclairage global.
 - Physique, audio 3D et systèmes d'horreur.
 - Compilation du moteur Windows et export des jeux créés.
 
@@ -63,7 +64,10 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Skybox** : activé par défaut ; affiche la cubemap de l'environnement autour de la scène, sans suivre la translation de la caméra. Le bouton « Afficher le skybox » permet de masquer le fond sans couper l'IBL.
 - **Brouillard atmosphérique** : activé par défaut, appliqué aux surfaces éclairées selon leur distance à la caméra. La couleur RGB, le début et la fin du brouillard sont réglables dans le panneau Outils. Il s'agit d'un brouillard de distance (pas d'un brouillard volumétrique avec rayons lumineux).
 - **Particules d'ambiance** : poussière, fumée ou braises flottantes, dessinées en points GPU transparents et occultées par la profondeur de la scène. Réglages : activation, style et quantité de 0 à 1000 (100 par défaut). Pour garder de bonnes performances, commencer autour de 100 à 250.
-- **Post-traitement léger** : vignettage sombre et grain cinématographique animés dans un overlay plein écran, réglables séparément. Cette passe n'utilise pas encore de framebuffer couleur : pas de bloom, profondeur de champ, correction colorimétrique ou véritable pipeline de post-traitement HDR.
+- **Pipeline HDR** : rendu de la scène dans un framebuffer RGBA16F avec texture de profondeur, puis composition plein écran et tone mapping. Le framebuffer est recréé lorsque la taille du viewport change.
+- **Bloom** : extraction des hautes lumières puis flou gaussien séparable horizontal/vertical à résolution réduite. Intensité réglable dans l'éditeur.
+- **Brouillard volumétrique** : ray marching écran de 20 échantillons, reconstruction de position monde depuis la profondeur, densité avec variation spatiale et contribution directionnelle approximative. Réglages d'activation et de densité.
+- **Vignettage et grain** : overlay cinématographique de l'étape 17 conservé après la composition HDR.
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
@@ -131,6 +135,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 15 — Éclairage environnemental IBL](docs/ETAPE_15_ENVIRONNEMENT_IBL.md)
 - [Étape 16 — Skybox et brouillard atmosphérique](docs/ETAPE_16_SKYBOX_BROUILLARD.md)
 - [Étape 17 — Particules et effets visuels](docs/ETAPE_17_PARTICULES_EFFETS_VISUELS.md)
+- [Étape 18 — Pipeline HDR, bloom et brouillard volumétrique](docs/ETAPE_18_PIPELINE_HDR_BLOOM_VOLUMETRIQUE.md)
 
 ## Structure actuelle
 
