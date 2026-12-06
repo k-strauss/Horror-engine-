@@ -43,6 +43,12 @@ class NativeNavigationAdapterTests(unittest.TestCase):
                               allow_diagonal=True, prevent_corner_cutting=False)
         self.assertEqual(len(path), 1)
 
+    def test_expensive_diagonals_use_cardinal_route(self):
+        grid = NavigationGrid(width=3, depth=3)
+        path = grid.find_path(Vector3(.5, 0, .5), Vector3(1.5, 0, 1.5),
+                              allow_diagonal=True, diagonal_cost=3.0)
+        self.assertEqual(len(path), 2)
+
     def test_invalid_costs_are_rejected(self):
         grid = NavigationGrid(width=3, depth=3)
         with self.assertRaises(ValueError):
