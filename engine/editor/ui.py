@@ -18,6 +18,8 @@ from engine.material import Material
 from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
 from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
+from engine.assets import AssetDatabase
+from engine.project import ProjectManager
 from .editor_state import EditorState
 
 LOGGER = logging.getLogger("horror_engine.editor.ui")
@@ -43,6 +45,12 @@ class EditorUISystem(EngineSystem):
         self._new_object_index = sum(1 for _ in scene_system.active_scene.iter_objects())
         self._scene_path = "projects/ma_scene.json"
         self._file_status = "Aucun fichier chargé"
+        self._project_location = "projects"
+        self._project_name = "HorrorProject"
+        self._project_manifest = ""
+        self._project = None
+        self._asset_database: AssetDatabase | None = None
+        self._project_status = "Aucun projet ouvert — mode scène autonome"
 
     def initialize(self, engine) -> None:
         imgui.create_context()
@@ -83,12 +91,85 @@ class EditorUISystem(EngineSystem):
             self._file_status = f"Erreur de chargement : {error}"
             LOGGER.exception("Impossible de charger la scène.")
 
+    def _create_project(self) -> None:
+        try:
+            project = ProjectManager.create(self._project_location, self._project_name)
+            assets = AssetDatabase(project.root)
+            assets.scan()
+            self._project = project
+            self._asset_database = assets
+            self._project_manifest = str(project.manifest_path)
+            self._scene_path = str(project.resolve(project.default_scene))
+            SceneSerializer.save(self.scene_system.active_scene, self._scene_path)
+            self._project_status = f"Projet créé : {project.root}"
+            self._file_status = f"Scène initiale créée : {self._scene_path}"
+        except (OSError, TypeError, ValueError) as error:
+            self._project_status = f"Erreur projet : {error}"
+            LOGGER.exception("Impossible de créer le projet.")
+
+    def _open_project(self) -> None:
+        try:
+            project = ProjectManager.open(self._project_manifest)
+            assets = AssetDatabase(project.root)
+            assets.scan()
+            self._project = project
+            self._asset_database = assets
+            self._project_manifest = str(project.manifest_path)
+            scene_path = project.resolve(project.default_scene)
+            if scene_path.is_file():
+                scene = SceneSerializer.load(scene_path)
+                self.scene_system.set_active_scene(scene)
+                self.state.select(None)
+                self._new_object_index = sum(1 for _ in scene.iter_objects())
+                self._file_status = f"Scène du projet chargée : {scene_path}"
+            else:
+                SceneSerializer.save(self.scene_system.active_scene, scene_path)
+                self._file_status = f"Scène initiale créée : {scene_path}"
+            self._scene_path = str(scene_path)
+            self._project_status = f"Projet ouvert : {project.root}"
+        except (OSError, TypeError, ValueError, KeyError) as error:
+            self._project_status = f"Erreur ouverture projet : {error}"
+            LOGGER.exception("Impossible d'ouvrir le projet.")
+
+    def _refresh_assets(self) -> None:
+        if self._asset_database is None:
+            return
+        try:
+            records = self._asset_database.scan()
+            self._project_status = f"Index assets actualisé : {len(records)} ressource(s)"
+        except (OSError, TypeError, ValueError) as error:
+            self._project_status = f"Erreur index assets : {error}"
+            LOGGER.exception("Impossible d'actualiser la base d'assets.")
+
     def _draw_hierarchy(self) -> None:
         scene = self.scene_system.active_scene
         imgui.set_next_window_position(10, 10, condition=imgui.ONCE)
         imgui.set_next_window_size(250, 500, condition=imgui.ONCE)
         imgui.begin("Hiérarchie", True)
         imgui.text(scene.name)
+        imgui.separator()
+        imgui.text("PROJET")
+        changed, location = imgui.input_text("Dossier parent", self._project_location, 220)
+        if changed:
+            self._project_location = location
+        changed, project_name = imgui.input_text("Nom projet", self._project_name, 100)
+        if changed:
+            self._project_name = project_name
+        if imgui.button("Créer projet"):
+            self._create_project()
+        imgui.same_line()
+        changed, manifest = imgui.input_text("Manifeste / dossier projet", self._project_manifest, 260)
+        if changed:
+            self._project_manifest = manifest
+        if imgui.button("Ouvrir projet"):
+            self._open_project()
+        imgui.text_wrapped(self._project_status)
+        if self._asset_database is not None:
+            imgui.text(f"Assets indexés : {len(self._asset_database.records)}")
+            if imgui.button("Actualiser la base d'assets"):
+                self._refresh_assets()
+            for record in self._asset_database.records[:8]:
+                imgui.bullet_text(f"{record.kind} | {record.path}")
         imgui.separator()
 
         def draw_object(obj: GameObject) -> None:
