@@ -14,6 +14,7 @@ from engine.math import Quaternion, Transform, Vector3
 from .game_object import GameObject
 from .scene import Scene
 from .lights import DirectionalLightComponent, PointLightComponent
+from .audio import AudioSourceComponent
 
 _FORMAT = "horror_engine_scene"
 _VERSION = 3
@@ -196,7 +197,7 @@ class SceneSerializer:
         return MeshData(positions, indices, normals, tuple(uvs), name)
 
     @classmethod
-    def _read_object(cls, data: Any, counter: list[int], depth: int = 0) -> GameObject:
+    def _read_object(cls, data: Any, counter: list[int], depth: int = 0, version: int = _VERSION) -> GameObject:
         if depth > _MAX_DEPTH:
             raise ValueError("La hiérarchie dépasse la profondeur maximale.")
         counter[0] += 1
@@ -286,7 +287,7 @@ class SceneSerializer:
         if not isinstance(children, list):
             raise ValueError("Les enfants doivent être une liste.")
         for child_data in children:
-            obj.add_child(cls._read_object(child_data, counter, depth + 1))
+            obj.add_child(cls._read_object(child_data, counter, depth + 1, version))
         return obj
 
     @classmethod
@@ -295,7 +296,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
@@ -311,7 +312,7 @@ class SceneSerializer:
         scene = Scene(name, scene_id)
         counter = [0]
         for object_data in objects:
-            scene.add_object(cls._read_object(object_data, counter))
+            scene.add_object(cls._read_object(object_data, counter, version=version))
         return scene
 
     @classmethod
