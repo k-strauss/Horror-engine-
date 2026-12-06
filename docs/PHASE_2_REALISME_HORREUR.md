@@ -13,7 +13,13 @@
 - Import depuis l'éditeur dans le dossier Assets/Models.
 - GUID d'asset persisté sur chaque MeshComponent et dans les scènes ; les anciennes scènes sans GUID restent lisibles.
 
-### IA de monstres — correctif de progression de perception
+### IA de monstres — Behavior Trees et progression de perception
+
+- Framework Behavior Tree réutilisable : Selector, Sequence, Condition, Action et statuts Success/Failure/Running.
+- Le choix d'état des monstres est piloté par un arbre : attaque, poursuite, perte de vue/recherche, suspicion auditive et patrouille.
+- Le timer de suspicion n'est pas réinitialisé par le même bruit persistant ; la recherche peut progresser.
+- Tests unitaires de flux de contrôle et test de régression de la perception sonore.
+
 
 - Un bruit persistant ne réinitialise plus le chronomètre de suspicion à chaque frame.
 - Une investigation sonore passe désormais de suspicion à recherche au lieu de rester bloquée en suspicion tant que le bruit est encore audible.
