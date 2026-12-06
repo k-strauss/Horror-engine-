@@ -93,8 +93,9 @@ class MonsterAISystem(EngineSystem):
             if ai is None or not ai.enabled: continue
             self.monsters_updated+=1; ai.attack_timer=max(0,ai.attack_timer-dt); ai.state_timer+=dt
             visible=self._visible(monster,player,ai)
+            heard = None
             if visible:
-                ai.last_known_position=player.world_position; self._state(ai,"chase")
+                ai.last_known_position=player.world_position
             else:
                 heard=self._heard(monster,ai)
                 # Un même bruit reste présent plusieurs frames : ne pas réinitialiser
