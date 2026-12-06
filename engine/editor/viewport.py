@@ -291,6 +291,11 @@ class ViewportSystem(EngineSystem):
         self.renderer.shadows_enabled = self.state.shadows_enabled
         self.renderer.environment_enabled = self.state.environment_enabled
         self.renderer.environment_intensity = self.state.environment_intensity
+        self.renderer.skybox_enabled = self.state.skybox_enabled
+        self.renderer.fog_enabled = self.state.fog_enabled
+        self.renderer.fog_color = self.state.fog_color
+        self.renderer.fog_start = self.state.fog_start
+        self.renderer.fog_end = self.state.fog_end
         if self.state.environment_reload_requested:
             try:
                 self.renderer.load_environment_map(self.state.environment_path)
@@ -328,6 +333,7 @@ class ViewportSystem(EngineSystem):
             self.renderer.render_point_shadow_map(
                 shadow_instances, point_shadow_position, point_shadow_far_plane, (width, height)
             )
+        self.renderer.render_skybox(view, projection)
         self.renderer.render_grid(view, projection)
 
         def draw_branch(game_object) -> None:
