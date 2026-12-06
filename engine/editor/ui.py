@@ -18,7 +18,7 @@ from engine.material import Material
 from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
 from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
-from engine.assets import AssetDatabase
+from engine.assets import AssetDatabase, GltfImporter
 from engine.project import ProjectManager
 from .editor_state import EditorState
 
@@ -51,6 +51,7 @@ class EditorUISystem(EngineSystem):
         self._project = None
         self._asset_database: AssetDatabase | None = None
         self._project_status = "Aucun projet ouvert — mode scène autonome"
+        self._model_import_path = ""
 
     def initialize(self, engine) -> None:
         imgui.create_context()
@@ -141,6 +142,28 @@ class EditorUISystem(EngineSystem):
             self._project_status = f"Erreur index assets : {error}"
             LOGGER.exception("Impossible d'actualiser la base d'assets.")
 
+    def _import_gltf_model(self) -> None:
+        if self._project is None or self._asset_database is None:
+            self._project_status = "Ouvrez ou créez un projet avant d'importer un modèle."
+            return
+        try:
+            source = Path(self._model_import_path).expanduser().resolve()
+            if source.suffix.lower() not in (".gltf", ".glb"):
+                raise ValueError("Formats pris en charge : .gltf et .glb.")
+            record = self._asset_database.import_file(source, Path("Models") / source.name)
+            imported = GltfImporter.load(self._asset_database.resolve(record.guid))
+            for primitive in imported:
+                self._new_object_index += 1
+                obj = GameObject(f"{primitive.name}_{self._new_object_index}")
+                obj.add_component(MeshComponent(primitive.mesh, primitive.material, asset_guid=record.guid))
+                self.scene_system.active_scene.add_object(obj)
+            self._asset_database.scan()
+            self._project_status = f"Import terminé : {len(imported)} primitive(s), GUID {record.guid}"
+            LOGGER.info("Modèle glTF importé : %s (%d primitives)", source, len(imported))
+        except (OSError, TypeError, ValueError, KeyError) as error:
+            self._project_status = f"Erreur import modèle : {error}"
+            LOGGER.exception("Impossible d'importer le modèle glTF.")
+
     def _draw_hierarchy(self) -> None:
         scene = self.scene_system.active_scene
         imgui.set_next_window_position(10, 10, condition=imgui.ONCE)
@@ -170,6 +193,11 @@ class EditorUISystem(EngineSystem):
                 self._refresh_assets()
             for record in self._asset_database.records[:8]:
                 imgui.bullet_text(f"{record.kind} | {record.path}")
+        changed, model_path = imgui.input_text("Modèle .gltf/.glb", self._model_import_path, 260)
+        if changed:
+            self._model_import_path = model_path
+        if imgui.button("Importer le modèle dans la scène"):
+            self._import_gltf_model()
         imgui.separator()
 
         def draw_object(obj: GameObject) -> None:
