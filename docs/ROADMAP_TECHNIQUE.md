@@ -46,13 +46,13 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 - Navigation multi-étages via liens explicites (escaliers, portes, sauts, ascenseurs).
 - Réserves : bake polygonal depuis triangles MeshComponent, estimation réelle des normales/pentes, bake incrémental en arrière-plan et validation de grandes scènes restent à faire.
 
-### Phase 2 — premiers systèmes immersifs livrés
+### Phase 2 — systèmes immersifs et IA : partiellement réalisée
 - Directeur d'horreur : tension normalisée lissée depuis la menace IA et les bruits récents ; scintillement de lampes, brouillard et mix musique/ambiance adaptatifs.
-- Perception auditive des monstres atténuée par les obstacles physiques.
+- Perception auditive des monstres atténuée par les obstacles physiques ; progression suspicion → recherche corrigée pour les bruits persistants.
 - Sérialisation des composants de scintillement au format de scène v9 ; compatibilité des scènes v1 à v8 conservée.
 - Rapport détaillé : [Phase 2](PHASE_2_REALISME_HORREUR.md).
 
-### 27 — IA avancée
+### 27 — IA avancée — correctif ciblé livré, systèmes avancés à réaliser
 - Perception sensorielle découplée (vision, audition, toucher, mémoire).
 - Utility AI et Behavior Trees avec éditeur visuel et débogueur.
 - Planification d'actions, états persistants, coordination de groupe et rôles.
@@ -100,26 +100,26 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 - Import glTF/GLB statique, dépendances externes confinées, GUID dans les scènes, résolution à l'ouverture et cache mémoire indexé par SHA-256 : livrés.
 - glTF complet, FBX, conversion/cache persistant des textures et sons, packaging, import asynchrone, annulation/rétablissement et autosave : à réaliser.
 
-### 34 — Runtime autonome
+### 34 — Runtime autonome — à réaliser
 - Séparer clairement éditeur, runtime et modules communs.
 - Démarrage sans dépendance à Dear ImGui ou aux outils de développement.
 - Chargement d'un build, gestion des scènes, configuration, logs et crash reports.
 - API de jeu stable et système de plugins contrôlé.
 
-### 35 — Export Windows
+### 35 — Export Windows — à réaliser
 - Builds x64 reproductibles, dépendances embarquées et installateur/ZIP.
 - Profils Debug/Development/Release, symboles et versionnement.
 - Tests sur Windows propre, GPU intégré et GPU dédié.
 - Signature et distribution seulement après validation des exigences de publication.
 
-### 36 — Qualité et performances
+### 36 — Qualité et performances — à réaliser
 - CI multi-plateforme, tests unitaires/intégration et tests de migration.
 - Sanitizers C++, analyse statique, couverture et fuzzing des fichiers de scène.
 - Benchmarks CPU/GPU, budgets de frame et tests avec beaucoup d'entités.
 - Tests manuels documentés pour OpenGL, audio, contrôleurs et Windows.
 - Politique de compatibilité et notes de version.
 
-### 37 — Première version publique
+### 37 — Première version publique — à réaliser
 - Gel des fonctionnalités, correction des bugs bloquants et audit sécurité.
 - Documentation utilisateur, tutoriels et projet d'exemple.
 - Démo jouable, captures, notes de version et procédure de support.
@@ -136,4 +136,4 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 
 ## État
 
-Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose du gestionnaire de projets, de la base d'assets, d'un importeur glTF/GLB statique, de GUID persistés, d'un résolveur de références et d'un cache mémoire à invalidation SHA-256. Les validations de production listées dans son rapport restent obligatoires. La phase 2 a reçu un premier lot concret (directeur de tension, éclairage vacillant, audition avec occlusion), sans atteindre la parité avec un moteur AAA. Les étapes 27 à 32 et 34 à 37 restent à réaliser ; l'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose du gestionnaire de projets, de la base d'assets, d'un importeur glTF/GLB statique, de GUID persistés, d'un résolveur de références et d'un cache mémoire à invalidation SHA-256. Les validations de production listées dans son rapport restent obligatoires. La phase 2 a reçu un premier lot concret (directeur de tension, éclairage vacillant, audition avec occlusion), sans atteindre la parité avec un moteur AAA. Les étapes 27 à 32 restent à réaliser au-delà des systèmes de base et du correctif de perception sonore. La Phase 3 a une première chaîne de packaging de données, documentée dans [PHASE_3_SORTIE.md](PHASE_3_SORTIE.md), mais les étapes 34 à 37 restent à réaliser. L'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
