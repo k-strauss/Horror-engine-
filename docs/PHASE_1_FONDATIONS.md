@@ -42,6 +42,7 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 - Import glTF 2.0 / GLB v2 : buffers, positions, normales, UV0, indices et principaux facteurs PBR.
 - GUID d'asset persistés sur les MeshComponent et dans les scènes.
 - Import depuis l'éditeur avec création des objets dans la scène active.
+- Copie contrôlée des buffers et images externes référencés par les fichiers glTF/GLB, en conservant les chemins relatifs et en refusant les URI sortant du dossier source.
 - Validation des chemins pour empêcher les sorties du dossier projet.
 - Métadonnées versionnées dans .horror_assets.json.
 
