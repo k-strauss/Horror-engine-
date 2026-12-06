@@ -177,7 +177,7 @@ class PlayerControllerSystem(EngineSystem):
         self.camera.position = self.player.world_position + Vector3(0.0, self.controller.eye_height, 0.0)
         hit = self.physics_system.raycast(
             self.camera.position, self.camera.forward, self.controller.interaction_distance,
-            ignore_object=self.player,
+            include_triggers=True, ignore_object=self.player,
         )
         target = hit.game_object if hit else None
         component = target.get_component(InteractableComponent) if target else None
