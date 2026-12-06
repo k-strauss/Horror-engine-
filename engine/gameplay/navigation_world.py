@@ -268,7 +268,10 @@ class NavigationWorld:
                          minimum.z, maximum.z)
         with self._lock:
             self._ensure_open()
+            previous = self._dynamic_obstacles.get(obstacle_id)
             self._dynamic_obstacles[obstacle_id] = item
+            if previous is not None:
+                self._invalidate_bounds(previous)
             self._invalidate_bounds(item)
 
     def remove_dynamic_obstacle(self, obstacle_id):
@@ -363,9 +366,10 @@ class NavigationWorld:
             if isinstance(allowed_regions, str):
                 allowed_regions = (allowed_regions,)
             else:
-                allowed_regions = tuple(sorted(set(allowed_regions)))
+                allowed_regions = tuple(allowed_regions)
             if not allowed_regions or any(not isinstance(item, str) or not item.strip() for item in allowed_regions):
                 raise ValueError("allowed_regions doit contenir des identifiants non vides.")
+            allowed_regions = tuple(sorted(set(allowed_regions)))
         with self._lock:
             self._ensure_open()
             key = (start, goal, allowed_regions)
