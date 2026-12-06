@@ -50,7 +50,7 @@ class SceneSerializationTests(unittest.TestCase):
     def test_mesh_asset_guid_round_trip_and_validation(self):
         scene = Scene("Asset GUID")
         obj = GameObject("Mur")
-        obj.add_component(MeshComponent(create_cube(), asset_guid="a" * 36))
+        obj.add_component(MeshComponent(create_cube(), asset_guid="00000000-0000-0000-0000-000000000001"))
         scene.add_object(obj)
         data = SceneSerializer.to_dict(scene)
         component = data["scene"]["objects"][0]["components"][0]
@@ -113,7 +113,7 @@ class SceneSerializationTests(unittest.TestCase):
         root.add_child(child)
         scene.add_object(root)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_source = restored.find_by_name("Couloir")[0].get_component(AudioSourceComponent)
         self.assertEqual(restored_source.sound_path, source.sound_path)
