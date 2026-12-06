@@ -1,6 +1,7 @@
 """Pipeline HDR de post-traitement : framebuffer, bloom et brouillard volumétrique."""
 from __future__ import annotations
 
+import ctypes
 from array import array
 import math
 
@@ -16,7 +17,7 @@ from OpenGL.GL import (
     GL_DEPTH_TEST, GL_BLEND, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
     glCreateShader, glShaderSource, glCompileShader, glGetShaderiv, glGetShaderInfoLog, glDeleteShader,
     glCreateProgram, glAttachShader, glLinkProgram, glGetProgramiv, glGetProgramInfoLog, glDeleteProgram,
-    glGetUniformLocation, glUniform1i, glUniform1f, glUniform3f, glUniformMatrix4fv,
+    glGetUniformLocation, glUseProgram, glUniform1i, glUniform1f, glUniform2f, glUniform3f, glUniformMatrix4fv,
     glGenFramebuffers, glBindFramebuffer, glFramebufferTexture2D, glCheckFramebufferStatus,
     glDeleteFramebuffers, glGenTextures, glBindTexture, glTexImage2D, glTexParameteri, glDeleteTextures,
     glGenVertexArrays, glBindVertexArray, glDeleteVertexArrays,
@@ -193,7 +194,7 @@ class PostProcessPipeline:
             glEnableVertexAttribArray(0)
             glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, None)
             glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, 8)
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, ctypes.c_void_p(8))
             glBindVertexArray(0)
             self.initialized = True
         except Exception:

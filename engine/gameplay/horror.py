@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from engine.core.system import EngineSystem
 from engine.scene.component import Component
 
 
@@ -26,7 +27,7 @@ class HorrorLightFlickerComponent(Component):
         return result
 
 
-class HorrorDirectorSystem:
+class HorrorDirectorSystem(EngineSystem):
     """Calcule une tension de scène lissée et module les lampes d'horreur.
 
     Le système ne modifie pas les paramètres de gameplay : il fournit une

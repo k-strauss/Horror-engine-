@@ -11,7 +11,7 @@ from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
 from engine.gameplay.ai_system import MonsterAISystem
 from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 from engine.gameplay.system import PlayerControllerSystem
-from imgui.integrations.pygame import PygameRenderer
+from .imgui_backend import CoreProfilePygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
 from engine.material import Material
@@ -40,7 +40,8 @@ class EditorUISystem(EngineSystem):
         self.player_system = player_system
         self.ai_system = ai_system
         self._music_path = ""
-        self.backend: PygameRenderer | None = None
+        self.backend: CoreProfilePygameRenderer | None = None
+        self._context = None
         self._initialized = False
         self._new_object_index = sum(1 for _ in scene_system.active_scene.iter_objects())
         self._scene_path = "projects/ma_scene.json"
@@ -55,10 +56,13 @@ class EditorUISystem(EngineSystem):
         self._model_import_path = ""
 
     def initialize(self, engine) -> None:
-        imgui.create_context()
+        self._context = imgui.create_context()
         io = imgui.get_io()
         io.ini_file_name = None
-        self.backend = PygameRenderer()
+        surface = pygame.display.get_surface()
+        if surface is not None:
+            io.display_size = surface.get_size()
+        self.backend = CoreProfilePygameRenderer()
         self._initialized = True
         LOGGER.info("Interface de l'éditeur initialisée.")
 
@@ -970,6 +974,7 @@ class EditorUISystem(EngineSystem):
         if self.backend is not None:
             self.backend.shutdown()
             self.backend = None
-        if self._initialized:
-            imgui.destroy_context()
+        if self._initialized and self._context is not None:
+            imgui.destroy_context(self._context)
+        self._context = None
         self._initialized = False

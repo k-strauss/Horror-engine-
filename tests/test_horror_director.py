@@ -2,6 +2,7 @@
 import unittest
 from types import SimpleNamespace
 
+from engine.core.system import EngineSystem
 from engine.gameplay.ai_components import MonsterAIComponent
 from engine.gameplay.components import PlayerControllerComponent
 from engine.gameplay.horror import HorrorDirectorSystem, HorrorLightFlickerComponent
@@ -24,6 +25,9 @@ class HorrorDirectorTests(unittest.TestCase):
         self.flicker = self.lamp.add_component(HorrorLightFlickerComponent(strength=0.4, frequency=8, seed=7))
         self.scene.add_object(self.lamp)
         self.director = HorrorDirectorSystem(self.scenes)
+
+    def test_director_is_engine_system(self):
+        self.assertIsInstance(self.director, EngineSystem)
 
     def test_tension_tracks_monster_state_and_releases_smoothly(self):
         self.ai.state = "patrol"

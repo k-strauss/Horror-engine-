@@ -1,5 +1,6 @@
 """Rendu OpenGL 3.3 des maillages et repères du viewport."""
 from __future__ import annotations
+import ctypes
 from array import array
 from dataclasses import dataclass
 import logging
@@ -463,6 +464,10 @@ class MeshRenderer:
             for name in ("u_point_positions", "u_point_colors", "u_point_intensities", "u_point_ranges"):
                 key = f"{name}[{index}]"
                 self._uniforms[key] = glGetUniformLocation(program, key)
+        glUseProgram(program)
+        for name, unit in (("u_albedo_texture", 0), ("u_shadow_map", 1), ("u_point_shadow_map", 2), ("u_environment_map", 3)):
+            glUniform1i(self._uniforms[name], unit)
+        glUseProgram(0)
         point_vertex = point_fragment = point_program = 0
         try:
             point_vertex = self._compile_shader(GL_VERTEX_SHADER, POINT_DEPTH_VERTEX_SHADER)
@@ -545,9 +550,9 @@ class MeshRenderer:
             glEnableVertexAttribArray(0)
             glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, None)
             glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 32, 12)
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 32, ctypes.c_void_p(12))
             glEnableVertexAttribArray(2)
-            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, 24)
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, ctypes.c_void_p(24))
             glBindVertexArray(0)
             return _GpuMesh(vao, vertex_buffer, index_buffer, len(mesh.indices))
         except Exception:
@@ -578,7 +583,7 @@ class MeshRenderer:
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 24, None)
         glEnableVertexAttribArray(1)
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 24, 12)
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 24, ctypes.c_void_p(12))
         glBindVertexArray(0)
         self._grid_vertex_count = len(values) // 6
 
@@ -957,11 +962,11 @@ class MeshRenderer:
             glEnableVertexAttribArray(0)
             glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, None)
             glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, stride, 12)
+            glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(12))
             glEnableVertexAttribArray(2)
-            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride, 16)
+            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(16))
             glEnableVertexAttribArray(3)
-            glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, stride, 28)
+            glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(28))
             glBindVertexArray(0)
             post_vertices = array("f", (
                 -1.0, -1.0, 0.0, 0.0,
@@ -977,7 +982,7 @@ class MeshRenderer:
             glEnableVertexAttribArray(0)
             glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, None)
             glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, 8)
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, ctypes.c_void_p(8))
             glBindVertexArray(0)
         except Exception:
             for program in created_programs:
