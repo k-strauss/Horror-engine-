@@ -45,6 +45,8 @@ class LightComponentTests(unittest.TestCase):
         self.assertTrue(renderer.fog_enabled)
         self.assertEqual(renderer.fog_start, 8.0)
         self.assertEqual(renderer.fog_end, 45.0)
+        self.assertFalse(renderer.postprocess_pipeline.initialized)
+        self.assertEqual(renderer.postprocess_pipeline.width, 0)
 
     def test_vertex_buffer_contains_position_normal_and_uv(self):
         mesh = create_cube()
