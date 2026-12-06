@@ -79,6 +79,7 @@ class InventoryComponent(Component):
             raise ValueError("L'inventaire dépasse le nombre d'emplacements autorisé.")
 
     def count(self, item_id):
+        self.validate()
         return self.items.get(_item_id(item_id), 0)
 
     def has_item(self, item_id, quantity=1):
