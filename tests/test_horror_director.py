@@ -1,5 +1,6 @@
 """Tests du directeur de tension et des lumières horrifiques."""
 import unittest
+from types import SimpleNamespace
 
 from engine.gameplay.ai_components import MonsterAIComponent
 from engine.gameplay.components import PlayerControllerComponent
@@ -47,6 +48,21 @@ class HorrorDirectorTests(unittest.TestCase):
             self.assertLessEqual(self.light.intensity, base)
         self.director.shutdown()
         self.assertEqual(self.light.intensity, base)
+
+    def test_tension_drives_renderer_fog_and_restores_settings(self):
+        renderer = SimpleNamespace(
+            fog_start=8.0, fog_end=45.0, fog_color=(0.035, 0.045, 0.065)
+        )
+        director = HorrorDirectorSystem(self.scenes, renderer=renderer)
+        self.ai.state = "attack"
+        for _ in range(20):
+            director.update(0.05)
+        self.assertLess(renderer.fog_start, 8.0)
+        self.assertLess(renderer.fog_end, 45.0)
+        director.shutdown()
+        self.assertEqual(renderer.fog_start, 8.0)
+        self.assertEqual(renderer.fog_end, 45.0)
+        self.assertEqual(renderer.fog_color, (0.035, 0.045, 0.065))
 
     def test_invalid_flicker_parameters_are_rejected(self):
         with self.assertRaises(ValueError):
