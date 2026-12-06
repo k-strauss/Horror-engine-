@@ -29,6 +29,7 @@ class ViewportSystem(EngineSystem):
         self.state = state or EditorState(scene_system)
         self.particles = ParticleSystem()
         self.engine = None
+        self.play_mode = False
         self._orbiting = False
         self._drag_axis: Vector3 | None = None
         self._drag_axis_name: str | None = None
@@ -179,6 +180,8 @@ class ViewportSystem(EngineSystem):
             obj.transform.scale = Vector3(*values)
 
     def handle_event(self, event) -> None:
+        if self.play_mode:
+            return
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1 and self.engine:
                 if not self._begin_gizmo_drag(event.pos):
@@ -247,6 +250,8 @@ class ViewportSystem(EngineSystem):
         if not self.engine:
             return
         self.particles.update(delta_time, self.camera.position.to_tuple())
+        if self.play_mode:
+            return
         if self.state.selected is not None:
             return
         keys = pygame.key.get_pressed()
