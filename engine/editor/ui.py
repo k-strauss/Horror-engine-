@@ -271,8 +271,8 @@ class EditorUISystem(EngineSystem):
 
     def _draw_tools(self) -> None:
         width, height = pygame.display.get_window_size()
-        imgui.set_next_window_position(270, max(10, height - 175))
-        imgui.set_next_window_size(max(300, width - 590), 160)
+        imgui.set_next_window_position(270, max(10, height - 285))
+        imgui.set_next_window_size(max(300, width - 590), 270)
         imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
         for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
             if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
@@ -324,6 +324,31 @@ class EditorUISystem(EngineSystem):
         if imgui.button("Charger IBL"):
             self.state.request_environment_reload()
         imgui.text_disabled(self.state.environment_status)
+        changed, skybox_enabled = imgui.checkbox("Afficher le skybox", self.state.skybox_enabled)
+        if changed:
+            self.state.set_skybox_enabled(skybox_enabled)
+        imgui.same_line()
+        changed, fog_enabled = imgui.checkbox("Brouillard atmosphérique", self.state.fog_enabled)
+        if changed:
+            self.state.set_fog_enabled(fog_enabled)
+        changed, fog_color = imgui.input_float3("Couleur brouillard RGB", *self.state.fog_color)
+        if changed:
+            try:
+                self.state.set_fog_color(fog_color)
+            except ValueError:
+                pass
+        changed, fog_start = imgui.input_float("Début brouillard", self.state.fog_start)
+        if changed:
+            try:
+                self.state.set_fog_range(fog_start, max(fog_start + 0.1, self.state.fog_end))
+            except ValueError:
+                pass
+        changed, fog_end = imgui.input_float("Fin brouillard", self.state.fog_end)
+        if changed:
+            try:
+                self.state.set_fog_range(self.state.fog_start, fog_end)
+            except ValueError:
+                pass
         imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
