@@ -146,6 +146,7 @@ class MeshRenderer:
         self._uniforms: dict[str, int] = {}
         self._meshes: dict[int, tuple[MeshData, _GpuMesh]] = {}
         self._textures: dict[str, int] = {}
+        self._failed_textures: set[str] = set()
         self._grid_vao = self._grid_vbo = self._grid_vertex_count = 0
         self._gizmo_vao = self._gizmo_vbo = 0
         self.initialized = False
@@ -436,11 +437,17 @@ class MeshRenderer:
             glUniform1f(self._uniforms[f"u_point_ranges[{index}]"], light_range)
         glUniform3f(self._uniforms["u_color"], *color)
         if surface.texture_path:
-            texture = self._load_texture(surface.texture_path)
-            glActiveTexture(GL_TEXTURE0)
-            glBindTexture(GL_TEXTURE_2D, texture)
-            glUniform1i(self._uniforms["u_albedo_texture"], 0)
-            glUniform1i(self._uniforms["u_has_texture"], 1)
+            try:
+                texture = self._load_texture(surface.texture_path)
+                glActiveTexture(GL_TEXTURE0)
+                glBindTexture(GL_TEXTURE_2D, texture)
+                glUniform1i(self._uniforms["u_albedo_texture"], 0)
+                glUniform1i(self._uniforms["u_has_texture"], 1)
+            except (OSError, pygame.error) as error:
+                if surface.texture_path not in self._failed_textures:
+                    LOGGER.warning("Texture ignorée (%s) : %s", surface.texture_path, error)
+                    self._failed_textures.add(surface.texture_path)
+                glUniform1i(self._uniforms["u_has_texture"], 0)
         else:
             glUniform1i(self._uniforms["u_has_texture"], 0)
         glUniform2f(self._uniforms["u_uv_tiling"], *surface.uv_tiling)
@@ -485,6 +492,7 @@ class MeshRenderer:
         if self._textures:
             glDeleteTextures(len(self._textures), list(self._textures.values()))
         self._textures.clear()
+        self._failed_textures.clear()
         for buffer_id in (self._grid_vbo, self._gizmo_vbo):
             if buffer_id:
                 glDeleteBuffers(1, [buffer_id])
