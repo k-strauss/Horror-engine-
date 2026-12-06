@@ -72,6 +72,7 @@ class SceneSerializer:
                     "type": "MeshComponent",
                     "enabled": bool(component.enabled),
                     "mesh": cls._encode_mesh(component.mesh),
+                    "asset_guid": component.asset_guid,
                     "material": {
                         "base_color": list(component.material.base_color),
                         "metallic": component.material.metallic,
@@ -351,7 +352,10 @@ class SceneSerializer:
                     texture_path,
                     tuple(cls._number(v, "tiling UV") for v in uv_tiling),
                 )
-                component = MeshComponent(cls._read_mesh(component_raw.get("mesh")), material)
+                asset_guid = component_raw.get("asset_guid")
+                if asset_guid is not None and (not isinstance(asset_guid, str) or not asset_guid.strip() or len(asset_guid) > 64):
+                    raise ValueError("Le GUID d'asset du maillage est invalide.")
+                component = MeshComponent(cls._read_mesh(component_raw.get("mesh")), material, asset_guid=asset_guid)
             elif component_type == "DirectionalLightComponent":
                 component = DirectionalLightComponent(
                     cls._read_vector(component_raw.get("direction"), "direction de lumière"),
