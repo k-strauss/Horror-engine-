@@ -266,8 +266,9 @@ class ViewportSystem(EngineSystem):
                 continue
             direction_component = obj.get_component(DirectionalLightComponent)
             if direction_component is not None and direction_component.enabled and directional is None:
-                direction = obj.world_matrix().transform_direction(direction_component.direction).normalized()
-                directional = (direction, direction_component.color, direction_component.intensity)
+                direction = obj.world_matrix().transform_direction(direction_component.direction)
+                if direction.length_squared() > 1e-12:
+                    directional = (direction.normalized(), direction_component.color, direction_component.intensity)
             point_component = obj.get_component(PointLightComponent)
             if point_component is not None and point_component.enabled and len(points) < 8:
                 points.append((
