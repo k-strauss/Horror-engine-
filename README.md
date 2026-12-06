@@ -28,11 +28,12 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 16 : affichage du panorama en skybox cubemap, brouillard atmosphérique de distance avec couleur et portée réglables, contrôles dans l'éditeur et nettoyage des ressources GPU.
 - [x] Étape 17 : particules GPU d'ambiance (poussière, fumée, braises), vignettage et grain cinématographique en overlay, réglages dans l'éditeur, simulation déterministe testée et nettoyage OpenGL.
 - [x] Étape 18 : pipeline HDR avec framebuffer couleur/profondeur redimensionnable, extraction des hautes lumières, bloom flouté en deux passes, composition tonemappée, brouillard volumétrique ray-marché avec profondeur et réglages dans l'éditeur.
+- [x] Étape 19 : système audio Pygame, sources audio 2D/3D, atténuation et panoramique stéréo, boucles d'ambiance, bus SFX/AMBIANCE/MUSIC, musique, lecture ponctuelle, écho PCM WAV, inspecteur et sauvegarde des composants audio en JSON v3.
 
 ### Conversations suivantes
 
 - Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, maps de normales et de rugosité, brouillard volumétrique, profondeur de champ, motion blur, SSAO, brouillard volumétrique haute qualité à résolution adaptative, temporal reprojection et pipeline d'éclairage global.
-- Physique, audio 3D et systèmes d'horreur.
+- Physique, IA des ennemis, navigation et systèmes de gameplay d'horreur.
 - Compilation du moteur Windows et export des jeux créés.
 
 ## Démarrer (Windows)
@@ -75,7 +76,21 @@ La sélection 3D utilise les boîtes englobantes des maillages. Les objets séle
 
 ## Sauvegarder et charger une scène
 
-Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v2 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV) et composants de lumières. Les anciennes scènes v1 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v2 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV) et composants de lumières. Les anciennes scènes v1 et v2 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+
+## Audio et ambiance
+
+- **Sources audio** : sélectionner un objet, puis utiliser « Ajouter une source audio » dans l'Inspecteur. Indiquer un chemin de fichier audio (WAV, OGG ou MP3 selon les codecs SDL_mixer disponibles).
+- **Audio 3D** : la source suit la position monde de son objet ; le volume diminue avec la distance et le son est panoramiqué à gauche/droite par rapport à la caméra de l'éditeur.
+- **Boucles d'ambiance** : cocher « Lecture en boucle » et choisir le bus AMBIANCE. Les sons ponctuels utilisent le bus SFX.
+- **Musique** : panneau « MIXAGE AUDIO » dans les Outils : saisir le chemin, cliquer sur « Lire musique » ou « Arrêter musique ». Le canal musique est indépendant des sources 3D.
+- **Mixage** : régler les volumes général, effets, ambiances et musique.
+- **Écho WAV** : régler « Écho WAV » sur une source pour ajouter des répétitions simples à un fichier WAV PCM 16 bits stéréo 44,1 kHz. Les autres formats sont lus normalement sans ce traitement.
+- **API** : `AudioSystem.play_one_shot(path, volume, position)`, `AudioSystem.play_music(path, volume, loops)` et `AudioSystem.stop_music()`.
+- **Périphérique absent** : le moteur continue sans audio et affiche un avertissement au lieu de planter.
+- **Sauvegarde** : les chemins, volumes, boucles, distances, bus et réglages d'écho des sources audio sont conservés dans le format de scène JSON v3. Les formats v1 et v2 restent lisibles.
+
+L'écho est un effet de répétition simple, pas une réverbération de pièce par convolution. Le système ne comporte pas encore de zones acoustiques, d'occlusion par les murs, de HRTF binaural ou de propagation acoustique physique. Les chemins relatifs sont résolus depuis le dossier de travail courant.
 
 API Python :
 
@@ -136,6 +151,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 16 — Skybox et brouillard atmosphérique](docs/ETAPE_16_SKYBOX_BROUILLARD.md)
 - [Étape 17 — Particules et effets visuels](docs/ETAPE_17_PARTICULES_EFFETS_VISUELS.md)
 - [Étape 18 — Pipeline HDR, bloom et brouillard volumétrique](docs/ETAPE_18_PIPELINE_HDR_BLOOM_VOLUMETRIQUE.md)
+- [Étape 19 — Système audio et spatialisation 3D](docs/ETAPE_19_SYSTEME_AUDIO_3D.md)
 
 ## Structure actuelle
 
