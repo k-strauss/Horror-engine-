@@ -271,8 +271,8 @@ class EditorUISystem(EngineSystem):
 
     def _draw_tools(self) -> None:
         width, height = pygame.display.get_window_size()
-        imgui.set_next_window_position(270, max(10, height - 285))
-        imgui.set_next_window_size(max(300, width - 590), 270)
+        imgui.set_next_window_position(270, max(10, height - 410))
+        imgui.set_next_window_size(max(300, width - 590), 395)
         imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
         for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
             if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
@@ -349,6 +349,35 @@ class EditorUISystem(EngineSystem):
                 self.state.set_fog_range(self.state.fog_start, fog_end)
             except ValueError:
                 pass
+        imgui.separator()
+        imgui.text("EFFETS VISUELS")
+        changed, particles_enabled = imgui.checkbox("Particules d'ambiance", self.state.particles_enabled)
+        if changed:
+            self.state.set_particles_enabled(particles_enabled)
+        imgui.same_line()
+        changed, particle_count = imgui.slider_float(
+            "Quantité", float(self.state.particle_count), 0.0, 1000.0, format="%.0f"
+        )
+        if changed:
+            self.state.set_particle_count(int(particle_count))
+        for style in ("Poussière", "Fumée", "Braises"):
+            if imgui.radio_button(style, self.state.particle_style == style):
+                self.state.set_particle_style(style)
+            imgui.same_line()
+        imgui.new_line()
+        changed, postprocess_enabled = imgui.checkbox("Post-traitement", self.state.postprocess_enabled)
+        if changed:
+            self.state.set_postprocess_enabled(postprocess_enabled)
+        changed, vignette = imgui.slider_float(
+            "Vignettage", self.state.vignette_intensity, 0.0, 1.0
+        )
+        if changed:
+            self.state.set_vignette_intensity(vignette)
+        changed, grain = imgui.slider_float(
+            "Grain cinématographique", self.state.film_grain_intensity, 0.0, 0.25
+        )
+        if changed:
+            self.state.set_film_grain_intensity(grain)
         imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
