@@ -73,6 +73,13 @@ class LightComponentTests(unittest.TestCase):
         self.assertIsNone(directional)
         self.assertEqual(points, ())
 
+        collapsed = GameObject("Directionnelle aplatie")
+        collapsed.transform.scale = Vector3.ZERO
+        collapsed.add_component(DirectionalLightComponent())
+        scene.add_object(collapsed)
+        directional, points = viewport._collect_lighting()
+        self.assertIsNone(directional)
+
     def test_point_light_values(self):
         light = PointLightComponent((0.2, 0.4, 1.0), 25.0, 12.0)
         self.assertEqual(light.color, (0.2, 0.4, 1.0))
