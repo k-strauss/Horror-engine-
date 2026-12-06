@@ -495,7 +495,6 @@ class MeshRenderer:
         self._create_default_environment()
         self._create_skybox()
         self._create_visual_effects()
-        self.postprocess_pipeline.initialize()
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
@@ -505,6 +504,7 @@ class MeshRenderer:
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, None)
         glBindVertexArray(0)
+        self.postprocess_pipeline.initialize()
         self.initialized = True
         LOGGER.info("Renderer de maillages OpenGL initialisé.")
 
