@@ -86,7 +86,7 @@ class SceneSerializationTests(unittest.TestCase):
         root.add_child(child)
         scene.add_object(root)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 5)
+        self.assertEqual(data["version"], 6)
         restored = SceneSerializer.from_dict(data)
         restored_source = restored.find_by_name("Couloir")[0].get_component(AudioSourceComponent)
         self.assertEqual(restored_source.sound_path, source.sound_path)
@@ -195,7 +195,7 @@ class SceneSerializationTests(unittest.TestCase):
         ))
         scene.add_object(crate)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 5)
+        self.assertEqual(data["version"], 6)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Caisse")[0]
         collider = result.get_component(BoxColliderComponent)
@@ -241,7 +241,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(door)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 5)
+        self.assertEqual(data["version"], 6)
         restored = SceneSerializer.from_dict(data)
         restored_player = restored.find_by_name("Joueur")[0].get_component(PlayerControllerComponent)
         self.assertEqual(restored_player.walk_speed, 6.0)
