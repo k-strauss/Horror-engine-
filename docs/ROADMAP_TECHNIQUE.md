@@ -19,7 +19,7 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 - Base d'assets : scan, GUID stables, classification indicative, SHA-256, import de fichiers et index persistant.
 - Import glTF 2.0 / GLB v2 des primitives triangulées statiques, facteurs PBR et GUID conservés dans les scènes.
 - Les fonctionnalités historiques (éditeur, scènes, rendu, audio, physique, gameplay et navigation) sont conservées.
-- La phase reste conditionnée à l'intégration de ces services dans l'interface, aux importers de formats réels et aux validations sur GPU/Windows. Les limites sont explicites dans le rapport.
+- Gestionnaire, base d'assets, import glTF/GLB statique et résolution GUID intégrés à l'éditeur. Restent les formats avancés, le cache persistant/asynchrone et les validations GPU/Windows ; voir le rapport de phase 1.
 
 ## Lots de développement
 
@@ -47,7 +47,6 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 - Réserves : bake polygonal depuis triangles MeshComponent, estimation réelle des normales/pentes, bake incrémental en arrière-plan et validation de grandes scènes restent à faire.
 
 ### Phase 2 — premiers systèmes immersifs livrés
-- Importeur glTF/GLB statique avec contrôles de limites, support GLB v2, buffers externes/data URI et facteurs PBR.
 - Directeur d'horreur : tension normalisée lissée depuis la menace IA et les bruits récents ; scintillement de lampes, brouillard et mix musique/ambiance adaptatifs.
 - Perception auditive des monstres atténuée par les obstacles physiques.
 - Sérialisation des composants de scintillement au format de scène v9 ; compatibilité des scènes v1 à v8 conservée.
