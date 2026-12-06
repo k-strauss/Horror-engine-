@@ -65,7 +65,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 4)
+        self.assertEqual(data["version"], 5)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
@@ -221,6 +221,46 @@ class SceneSerializationTests(unittest.TestCase):
             "ambiance.wav",
         )
 
+ 
+    def test_player_and_interactable_components_round_trip(self):
+        from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
+
+        scene = Scene("Gameplay")
+        player = GameObject("Joueur", Transform(position=Vector3(0, 1, 4)))
+        player.add_component(PlayerControllerComponent(
+            walk_speed=6.0, sprint_multiplier=2.0, jump_speed=6.5,
+            eye_height=0.8, mouse_sensitivity=0.003, field_of_view=82.0,
+            interaction_distance=3.5,
+        ))
+        scene.add_object(player)
+        door = GameObject("Porte")
+        door.add_component(InteractableComponent(
+            "Ouvrir", max_distance=3.0, action="toggle_door", open_angle_degrees=105.0
+        ))
+        door.get_component(InteractableComponent).interact()
+        scene.add_object(door)
+
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 5)
+        restored = SceneSerializer.from_dict(data)
+        restored_player = restored.find_by_name("Joueur")[0].get_component(PlayerControllerComponent)
+        self.assertEqual(restored_player.walk_speed, 6.0)
+        self.assertEqual(restored_player.sprint_multiplier, 2.0)
+        self.assertEqual(restored_player.interaction_distance, 3.5)
+        restored_door = restored.find_by_name("Porte")[0].get_component(InteractableComponent)
+        self.assertTrue(restored_door.is_open)
+        self.assertAlmostEqual(restored.find_by_name("Porte")[0].transform.rotation.y, door.transform.rotation.y)
+
+    def test_version_four_physics_scenes_remain_supported(self):
+        scene = Scene("Physique v4")
+        crate = GameObject("Caisse")
+        crate.add_component(BoxColliderComponent(Vector3(2, 2, 2)))
+        crate.add_component(RigidBodyComponent(mass=3.0))
+        scene.add_object(crate)
+        data = SceneSerializer.to_dict(scene)
+        data["version"] = 4
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.find_by_name("Caisse")[0].get_component(RigidBodyComponent).mass, 3.0)
 
 if __name__ == "__main__":
     unittest.main()
