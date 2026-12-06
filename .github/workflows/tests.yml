@@ -26,6 +26,8 @@ jobs:
         run: python -m compileall -q engine tests main.py
       - name: Lancer les tests unitaires
         run: python -m unittest discover -s tests -v
+      - name: Benchmark A* (smoke test)
+        run: python benchmarks/benchmark_navigation.py --size 32 --density 0.12 --seed 20261206 --warmup 1 --iterations 3
 
   native-cpp-tests:
     runs-on: ubuntu-latest
