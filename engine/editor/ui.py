@@ -10,7 +10,7 @@ from engine.geometry import MeshComponent
 from engine.material import Material
 from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
+from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
 from .editor_state import EditorState
 
 LOGGER = logging.getLogger("horror_engine.editor.ui")
@@ -163,7 +163,7 @@ class EditorUISystem(EngineSystem):
     def _draw_inspector(self) -> None:
         width, _ = pygame.display.get_window_size()
         imgui.set_next_window_position(max(260, width - 310), 10)
-        imgui.set_next_window_size(300, 650, condition=imgui.ONCE)
+        imgui.set_next_window_size(300, 820, condition=imgui.ONCE)
         imgui.begin("Inspecteur", True)
         obj = self.state.selected
         if len(self.state.selected_objects) > 1:
@@ -261,6 +261,55 @@ class EditorUISystem(EngineSystem):
             changed, value = imgui.input_float("Intensité directionnelle", directional_light.intensity)
             if changed:
                 directional_light.intensity = max(0.0, min(100000.0, value))
+        audio_source = obj.get_component(AudioSourceComponent)
+        imgui.separator()
+        imgui.text("SOURCE AUDIO 3D")
+        if audio_source is None:
+            if imgui.button("Ajouter une source audio"):
+                obj.add_component(AudioSourceComponent())
+        else:
+            changed, path = imgui.input_text("Fichier audio", audio_source.sound_path, 260)
+            if changed:
+                try:
+                    audio_source.sound_path = AudioSourceComponent._path(path)
+                except ValueError:
+                    pass
+            changed, enabled = imgui.checkbox("Audio actif", audio_source.enabled)
+            if changed:
+                audio_source.enabled = enabled
+            changed, volume = imgui.slider_float("Volume source", audio_source.volume, 0.0, 1.0)
+            if changed:
+                audio_source.volume = volume
+            changed, loop = imgui.checkbox("Lecture en boucle", audio_source.loop)
+            if changed:
+                audio_source.loop = loop
+            changed, spatial = imgui.checkbox("Spatialisation 3D", audio_source.spatial)
+            if changed:
+                audio_source.spatial = spatial
+            imgui.text("Bus audio :")
+            if imgui.radio_button("SFX", audio_source.bus == "SFX"):
+                audio_source.bus = "SFX"
+            imgui.same_line()
+            if imgui.radio_button("Ambiance", audio_source.bus == "AMBIANCE"):
+                audio_source.bus = "AMBIANCE"
+            changed, distances = imgui.input_float2(
+                "Distances min/max", audio_source.min_distance, audio_source.max_distance
+            )
+            if changed:
+                try:
+                    audio_source.set_distances(*distances)
+                except ValueError:
+                    pass
+            changed, echo = imgui.slider_float("Écho WAV", audio_source.echo_amount, 0.0, 0.8)
+            if changed:
+                audio_source.echo_amount = echo
+            changed, delay = imgui.slider_float(
+                "Délai écho (ms)", float(audio_source.echo_delay_ms), 40.0, 1000.0, format="%.0f"
+            )
+            if changed:
+                audio_source.echo_delay_ms = int(delay)
+            if imgui.button("Retirer la source audio"):
+                obj.remove_component(AudioSourceComponent)
         imgui.separator()
         imgui.text("COMPOSANTS")
         if not obj.components:
