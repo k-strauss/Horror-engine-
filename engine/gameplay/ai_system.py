@@ -37,6 +37,16 @@ class MonsterAISystem(EngineSystem):
         for pos,loudness,_ in self.noises:
             reach=ai.hearing_range*loudness; distance=(pos-monster.world_position).length()
             score=loudness*(1-distance/reach) if reach>0 and distance<=reach else 0
+            if score > 0.0 and distance > 0.25:
+                direction = (pos - monster.world_position).normalized()
+                obstruction = self.physics_system.raycast(
+                    monster.world_position + Vector3(0, 0.8, 0),
+                    direction,
+                    max(0.0, distance - 0.25),
+                    ignore_object=monster,
+                )
+                if obstruction is not None:
+                    score *= ai.hearing_occlusion
             if score>score_best: best,score_best=pos,score
         return best
     def _move(self,obj,target,speed,dt):
