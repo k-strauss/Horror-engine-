@@ -8,5 +8,6 @@ from .lights import DirectionalLightComponent, PointLightComponent
 from .audio import AudioSourceComponent
 from engine.physics import BoxColliderComponent, RigidBodyComponent
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
+from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 
-__all__ = ["InteractableComponent", "PlayerControllerComponent", "BoxColliderComponent", "RigidBodyComponent", "AudioSourceComponent", "Component", "DirectionalLightComponent", "GameObject", "PointLightComponent", "Scene", "SceneSerializer", "SceneSystem"]
+__all__ = ["InteractableComponent", "PlayerControllerComponent", "InventoryComponent", "ItemPickupComponent", "LockedDoorComponent", "BoxColliderComponent", "RigidBodyComponent", "AudioSourceComponent", "Component", "DirectionalLightComponent", "GameObject", "PointLightComponent", "Scene", "SceneSerializer", "SceneSystem"]
