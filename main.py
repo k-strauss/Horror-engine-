@@ -19,7 +19,7 @@ def create_demo_scene() -> Scene:
     floor.add_component(MeshComponent(create_plane(20.0)))
     floor.add_component(BoxColliderComponent(Vector3(20.0, 0.2, 20.0)))
     scene.add_object(floor)
-    cube = GameObject("Cube", Transform(position=Vector3(0, 2.0, 0)))
+    cube = GameObject("Cube", Transform(position=Vector3(-3.0, 2.0, 0)))
     cube.add_component(MeshComponent(create_cube(1.5)))
     cube.add_component(BoxColliderComponent(Vector3(1.5, 1.5, 1.5)))
     cube.add_component(RigidBodyComponent(mass=2.0, restitution=0.18))
