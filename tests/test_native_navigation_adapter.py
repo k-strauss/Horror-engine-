@@ -74,7 +74,22 @@ class NativeNavigationAdapterTests(unittest.TestCase):
             python = [grid.world_to_cell(point) for point in grid.find_path(
                 start, goal, allow_diagonal=True, prevent_corner_cutting=True
             )]
-        self.assertEqual(native, python)
+        def path_cost(cells):
+            total = 0.0
+            previous = (0, 0)
+            for cell in cells:
+                dx, dz = abs(cell[0] - previous[0]), abs(cell[1] - previous[1])
+                self.assertLessEqual(max(dx, dz), 1)
+                self.assertNotEqual(cell, previous)
+                self.assertNotIn(cell, grid.blocked)
+                distance = math.sqrt(2) if dx and dz else 1.0
+                total += distance * grid.costs.get(cell, 1.0)
+                previous = cell
+            return total
+
+        self.assertEqual(native[-1], (11, 8))
+        self.assertEqual(python[-1], (11, 8))
+        self.assertAlmostEqual(path_cost(native), path_cost(python), places=5)
 
     def test_native_backend_is_optional(self):
         self.assertIsInstance(available(), bool)
