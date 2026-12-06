@@ -155,6 +155,7 @@ class SceneSerializer:
                     "patrol_points": [cls._vector(point) for point in component.patrol_points],
                 })
             elif isinstance(component, InventoryComponent):
+                component.validate()
                 components.append({
                     "type": "InventoryComponent", "enabled": bool(component.enabled),
                     "max_slots": component.max_slots, "stack_limit": component.stack_limit,
