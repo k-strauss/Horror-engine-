@@ -137,7 +137,7 @@ class AudioSystem(EngineSystem):
                     if current is not None:
                         current[0].stop()
                         self._channels.pop(key, None)
-                    self._finished_sources.discard(key)
+                    self._finished_sources.pop(key, None)
                     continue
                 signature_changed = current is not None and (
                     current[1] != component.sound_path or current[2] != component.loop
@@ -146,10 +146,12 @@ class AudioSystem(EngineSystem):
                 if signature_changed:
                     current[0].stop()
                     self._channels.pop(key, None)
-                    self._finished_sources.discard(key)
+                    self._finished_sources.pop(key, None)
                     current = None
-                if key in self._finished_sources:
+                signature = (component.sound_path, component.loop, component.echo_amount, component.echo_delay_ms)
+                if self._finished_sources.get(key) == signature:
                     continue
+                self._finished_sources.pop(key, None)
                 if current is None:
                     sound = self._load_sound(component)
                     if sound is None:
@@ -167,12 +169,12 @@ class AudioSystem(EngineSystem):
                     if not current[0].get_busy():
                         self._channels.pop(key, None)
                         if not component.loop:
-                            self._finished_sources.add(key)
+                            self._finished_sources[key] = signature
         for key in tuple(self._channels):
             if key not in active_ids:
                 self._channels[key][0].stop()
                 self._channels.pop(key, None)
-        self._finished_sources.intersection_update(active_ids)
+        self._finished_sources = {key: value for key, value in self._finished_sources.items() if key in active_ids}
 
     def play_one_shot(self, path: str, volume: float = 1.0,
                       position: Vector3 | None = None) -> bool:
