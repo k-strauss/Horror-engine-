@@ -18,7 +18,7 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 | Physique et contrôleur joueur | Présent | Solveur simplifié, formes et joints avancés à venir |
 | IA de base et navigation | Présent | Navigation polygonale mesh et validation grande scène |
 | Inventaire et interactions de base | Présent | Interface et systèmes de progression avancés |
-| Gestion de projets | Ajoutée dans cette consolidation | Pas encore intégrée à l'écran d'accueil de l'éditeur |
+| Gestion de projets | Ajoutée dans cette consolidation | Intégrée au panneau Hiérarchie (création/ouverture) |
 | Base d'assets | Ajoutée dans cette consolidation | Importers FBX/glTF/EXR et cache de conversion à développer |
 
 ## Nouvelles fondations livrées
@@ -28,6 +28,7 @@ Disposer d'un socle cohérent pour créer, éditer, sauvegarder et exécuter des
 - Création d'un projet avec manifeste project.horror.
 - Dossiers conventionnels Assets/, Scenes/ et Builds/.
 - Ouverture et validation stricte du format et de la version.
+- Panneau de l'éditeur pour créer/ouvrir un projet et afficher l'index des assets.
 - Résolution des chemins confinée à la racine du projet.
 - Écriture atomique du manifeste afin d'éviter les fichiers partiellement écrits.
 
@@ -47,13 +48,12 @@ Les tests couvrent création/ouverture de projets, manifestes corrompus ou incom
 
 ## Travail restant avant de qualifier la phase de « prête production »
 
-1. Connecter le ProjectManager à l'écran d'accueil et aux commandes de l'éditeur.
-2. Connecter AssetDatabase à l'inspecteur et remplacer les chemins bruts par des références GUID dans les scènes (avec migration rétrocompatible).
-3. Ajouter de vrais importers de maillages et textures, notamment glTF/GLB et HDR/EXR.
-4. Mettre en place le cache de conversion et le rechargement à chaud.
-5. Intégrer un ECS si les profils et les besoins du gameplay le justifient ; l'architecture actuelle est fondée sur GameObject/Component et ne doit pas être présentée comme un ECS natif.
-6. Valider le rendu, l'audio, les contrôleurs et les performances sur machines Windows et GPU réels.
-7. Produire des scènes de référence et mesurer CPU/GPU/mémoire avant toute optimisation.
+1. Connecter AssetDatabase à l'inspecteur et remplacer les chemins bruts par des références GUID dans les scènes (avec migration rétrocompatible).
+2. Ajouter de vrais importers de maillages et textures, notamment glTF/GLB et HDR/EXR.
+3. Mettre en place le cache de conversion et le rechargement à chaud ; le scan actuel est synchrone et devra être déporté pour les gros projets.
+4. Intégrer un ECS si les profils et les besoins du gameplay le justifient ; l'architecture actuelle est fondée sur GameObject/Component et ne doit pas être présentée comme un ECS natif.
+5. Valider le rendu, l'audio, les contrôleurs et les performances sur machines Windows et GPU réels.
+6. Produire des scènes de référence et mesurer CPU/GPU/mémoire avant toute optimisation.
 
 ## Conclusion
 
