@@ -16,9 +16,10 @@ from .scene import Scene
 from .lights import DirectionalLightComponent, PointLightComponent
 from .audio import AudioSourceComponent
 from engine.physics import BoxColliderComponent, RigidBodyComponent
+from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 4
+_VERSION = 5
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -28,7 +29,7 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    Version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
     maillages, matériaux PBR et lumières. Les versions 1 et 2 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
@@ -126,6 +127,28 @@ class SceneSerializer:
                     "friction": component.friction,
                     "linear_damping": component.linear_damping,
                     "velocity": cls._vector(component.velocity),
+                })
+            elif isinstance(component, PlayerControllerComponent):
+                components.append({
+                    "type": "PlayerControllerComponent",
+                    "enabled": bool(component.enabled),
+                    "walk_speed": component.walk_speed,
+                    "sprint_multiplier": component.sprint_multiplier,
+                    "jump_speed": component.jump_speed,
+                    "eye_height": component.eye_height,
+                    "mouse_sensitivity": component.mouse_sensitivity,
+                    "field_of_view": component.field_of_view,
+                    "interaction_distance": component.interaction_distance,
+                })
+            elif isinstance(component, InteractableComponent):
+                components.append({
+                    "type": "InteractableComponent",
+                    "enabled": bool(component.enabled),
+                    "prompt": component.prompt,
+                    "max_distance": component.max_distance,
+                    "action": component.action,
+                    "open_angle_degrees": component.open_angle_degrees,
+                    "is_open": component.is_open,
                 })
             else:
                 raise TypeError(
@@ -322,6 +345,31 @@ class SceneSerializer:
                     linear_damping=cls._number(component_raw.get("linear_damping", 0.02), "amortissement"),
                     velocity=cls._read_vector(component_raw.get("velocity", [0, 0, 0]), "vitesse"),
                 )
+            elif component_type == "PlayerControllerComponent" and version >= 5:
+                component = PlayerControllerComponent(
+                    walk_speed=cls._number(component_raw.get("walk_speed", 4.5), "vitesse de marche"),
+                    sprint_multiplier=cls._number(component_raw.get("sprint_multiplier", 1.65), "multiplicateur sprint"),
+                    jump_speed=cls._number(component_raw.get("jump_speed", 5.0), "vitesse de saut"),
+                    eye_height=cls._number(component_raw.get("eye_height", 0.68), "hauteur des yeux"),
+                    mouse_sensitivity=cls._number(component_raw.get("mouse_sensitivity", 0.0025), "sensibilité souris"),
+                    field_of_view=cls._number(component_raw.get("field_of_view", 75.0), "champ de vision"),
+                    interaction_distance=cls._number(component_raw.get("interaction_distance", 2.8), "distance interaction"),
+                )
+            elif component_type == "InteractableComponent" and version >= 5:
+                opened = component_raw.get("is_open", False)
+                if not isinstance(opened, bool):
+                    raise ValueError("is_open doit être booléen.")
+                prompt = component_raw.get("prompt", "Interagir")
+                if not isinstance(prompt, str):
+                    raise ValueError("Le texte d'interaction doit être une chaîne.")
+                component = InteractableComponent(
+                    prompt=prompt,
+                    max_distance=cls._number(component_raw.get("max_distance", 2.8), "distance interaction"),
+                    action=component_raw.get("action", "toggle_door"),
+                    open_angle_degrees=cls._number(component_raw.get("open_angle_degrees", 90.0), "angle porte"),
+                )
+                if opened:
+                    component.interact()
             else:
                 raise ValueError(f"Type de composant non pris en charge : {component_type!r}")
             component.enabled = enabled
@@ -340,7 +388,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
