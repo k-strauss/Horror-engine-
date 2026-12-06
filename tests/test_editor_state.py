@@ -72,6 +72,18 @@ class EditorStateTests(unittest.TestCase):
         self.state.set_point_shadows_enabled(True)
         self.assertTrue(self.state.point_shadows_enabled)
 
+    def test_environment_settings_validate_and_request_reload(self):
+        self.assertTrue(self.state.environment_enabled)
+        self.state.set_environment_enabled(False)
+        self.assertFalse(self.state.environment_enabled)
+        self.state.set_environment_intensity(1.75)
+        self.assertEqual(self.state.environment_intensity, 1.75)
+        with self.assertRaises(ValueError):
+            self.state.set_environment_intensity(6.0)
+        self.state.environment_path = "assets/warehouse.png"
+        self.state.request_environment_reload()
+        self.assertTrue(self.state.environment_reload_requested)
+
     def test_move_nudge_changes_only_selected_axis(self):
         self.state.select(self.obj)
         self.state.set_axis("X")
