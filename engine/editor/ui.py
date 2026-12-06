@@ -9,6 +9,7 @@ from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyCompone
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
 from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
 from engine.gameplay.ai_system import MonsterAISystem
+from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 from engine.gameplay.system import PlayerControllerSystem
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
@@ -530,6 +531,69 @@ class EditorUISystem(EngineSystem):
             if changed: health.current = max(0.0, min(health.maximum, current))
             imgui.text("État : " + ("Vivant" if health.is_alive else "Éliminé"))
             if imgui.button("Retirer les points de vie"): obj.remove_component(HealthComponent)
+
+        inventory = obj.get_component(InventoryComponent)
+        imgui.separator()
+        imgui.text("INVENTAIRE")
+        if inventory is None:
+            if imgui.button("Ajouter un inventaire"):
+                obj.add_component(InventoryComponent())
+        else:
+            changed, slots = imgui.input_int("Emplacements", inventory.max_slots)
+            if changed: inventory.max_slots = max(1, min(256, slots))
+            changed, stack = imgui.input_int("Taille des piles", inventory.stack_limit)
+            if changed: inventory.stack_limit = max(1, min(999, stack))
+            if inventory.items:
+                for item_id, quantity in sorted(inventory.items.items()):
+                    imgui.bullet_text(f"{item_id} : {quantity}")
+            else:
+                imgui.text_disabled("Inventaire vide")
+            if imgui.button("Retirer l'inventaire"): obj.remove_component(InventoryComponent)
+
+        pickup = obj.get_component(ItemPickupComponent)
+        imgui.separator()
+        imgui.text("OBJET RAMASSABLE")
+        if pickup is None:
+            if imgui.button("Ajouter un objet ramassable"):
+                obj.add_component(ItemPickupComponent("cle_laboratoire", "Clé du laboratoire"))
+                if obj.get_component(BoxColliderComponent) is None:
+                    obj.add_component(BoxColliderComponent(Vector3(.35, .35, .35), is_trigger=True))
+        else:
+            changed, item_id = imgui.input_text("ID objet", pickup.item_id, 64)
+            if changed:
+                try:
+                    from engine.gameplay.inventory import _item_id
+                    pickup.item_id = _item_id(item_id)
+                except ValueError: pass
+            changed, display = imgui.input_text("Nom objet", pickup.display_name, 80)
+            if changed: pickup.display_name = display[:80]
+            changed, quantity = imgui.input_int("Quantité objet", pickup.quantity)
+            if changed: pickup.quantity = max(1, min(99999, quantity))
+            if imgui.button("Retirer l'objet ramassable"): obj.remove_component(ItemPickupComponent)
+
+        locked = obj.get_component(LockedDoorComponent)
+        imgui.separator()
+        imgui.text("VERROU DE PORTE")
+        if locked is None:
+            if imgui.button("Verrouiller avec une clé"):
+                obj.add_component(LockedDoorComponent("cle_laboratoire"))
+                if obj.get_component(InteractableComponent) is None:
+                    obj.add_component(InteractableComponent("Ouvrir la porte", action="toggle_door"))
+                if obj.get_component(BoxColliderComponent) is None:
+                    obj.add_component(BoxColliderComponent())
+        else:
+            changed, required = imgui.input_text("Clé requise", locked.required_item_id, 64)
+            if changed:
+                try:
+                    from engine.gameplay.inventory import _item_id
+                    locked.required_item_id = _item_id(required)
+                except ValueError: pass
+            changed, consume = imgui.checkbox("Consommer la clé", locked.consume_key)
+            if changed: locked.consume_key = consume
+            changed, is_locked = imgui.checkbox("Porte verrouillée", locked.locked)
+            if changed: locked.locked = is_locked
+            imgui.text("État : " + ("verrouillée" if locked.locked else "déverrouillée"))
+            if imgui.button("Retirer le verrou"): obj.remove_component(LockedDoorComponent)
 
         imgui.separator()
         imgui.text("COMPOSANTS")
