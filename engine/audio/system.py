@@ -37,7 +37,8 @@ class AudioSystem(EngineSystem):
         self.available = False
         self.engine = None
         self._sounds: dict[tuple[str, float, int], pygame.mixer.Sound] = {}
-        self._channels: dict[int, tuple[pygame.mixer.Channel, str, bool]] = {}
+        self._channels: dict[int, tuple[pygame.mixer.Channel, str, bool, float, int]] = {}
+        self._finished_sources: set[int] = {}
         self._logged_errors: set[str] = set()
         self._music_path: str | None = None
 
@@ -76,7 +77,8 @@ class AudioSystem(EngineSystem):
             if component.echo_amount > 0.0 and path.suffix.lower() == ".wav":
                 try:
                     with wave.open(str(path), "rb") as wav:
-                        if wav.getsampwidth() == 2 and wav.getcomptype() == "NONE":
+                        if (wav.getsampwidth() == 2 and wav.getcomptype() == "NONE"
+                                and wav.getnchannels() == 2 and wav.getframerate() == 44100):
                             echoed = apply_echo_pcm16(
                                 wav.readframes(wav.getnframes()), wav.getnchannels(),
                                 wav.getframerate(), component.echo_delay_ms,
@@ -117,7 +119,7 @@ class AudioSystem(EngineSystem):
             ratio = (distance - component.min_distance) / (component.max_distance - component.min_distance)
             attenuation = (1.0 - ratio) ** 2
         pan = max(-1.0, min(1.0, offset.normalized().dot(listener_right))) if distance > 1e-6 else 0.0
-        return base * attenuation * (1.0 - pan) * 0.5, base * attenuation * (1.0 + pan) * 0.5
+        return base * attenuation * max(0.0, 1.0 - pan), base * attenuation * max(0.0, 1.0 + pan)
 
     def update(self, delta_time: float) -> None:
         if not self.available:
@@ -135,11 +137,19 @@ class AudioSystem(EngineSystem):
                     if current is not None:
                         current[0].stop()
                         self._channels.pop(key, None)
+                    self._finished_sources.discard(key)
                     continue
-                if current is not None and current[1] != component.sound_path:
+                signature_changed = current is not None and (
+                    current[1] != component.sound_path or current[2] != component.loop
+                    or current[3] != component.echo_amount or current[4] != component.echo_delay_ms
+                )
+                if signature_changed:
                     current[0].stop()
                     self._channels.pop(key, None)
+                    self._finished_sources.discard(key)
                     current = None
+                if key in self._finished_sources:
+                    continue
                 if current is None:
                     sound = self._load_sound(component)
                     if sound is None:
@@ -149,17 +159,20 @@ class AudioSystem(EngineSystem):
                         self._log_once("channels-full", "Aucun canal audio libre ; augmentez le nombre de canaux.")
                         continue
                     channel.play(sound, loops=-1 if component.loop else 0)
-                    self._channels[key] = (channel, component.sound_path, component.loop)
+                    self._channels[key] = (channel, component.sound_path, component.loop, component.echo_amount, component.echo_delay_ms)
                     current = self._channels[key]
                 if current is not None:
                     left, right = self._spatial_volume(component, listener_position, listener_right)
                     current[0].set_volume(left, right)
                     if not current[0].get_busy():
                         self._channels.pop(key, None)
+                        if not component.loop:
+                            self._finished_sources.add(key)
         for key in tuple(self._channels):
             if key not in active_ids:
                 self._channels[key][0].stop()
                 self._channels.pop(key, None)
+        self._finished_sources.intersection_update(active_ids)
 
     def play_one_shot(self, path: str, volume: float = 1.0,
                       position: Vector3 | None = None) -> bool:
@@ -180,7 +193,7 @@ class AudioSystem(EngineSystem):
                 distance = offset.length()
                 gain *= 1.0 / (1.0 + 0.12 * distance * distance)
                 pan = max(-1.0, min(1.0, offset.normalized().dot(right))) if distance > 1e-6 else 0.0
-                channel.set_volume(gain * (1-pan) * 0.5, gain * (1+pan) * 0.5)
+                channel.set_volume(gain * max(0.0, 1-pan), gain * max(0.0, 1+pan))
             else:
                 channel.set_volume(gain)
             return True
@@ -222,6 +235,7 @@ class AudioSystem(EngineSystem):
         for channel, _, _ in self._channels.values():
             channel.stop()
         self._channels.clear()
+        self._finished_sources.clear()
         if self.available:
             self.stop_music()
         self._sounds.clear()
