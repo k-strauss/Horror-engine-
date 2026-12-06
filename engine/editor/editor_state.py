@@ -30,6 +30,11 @@ class EditorState:
         self.environment_path = ""
         self.environment_status = "Environnement procédural actif"
         self.environment_reload_requested = False
+        self.skybox_enabled = True
+        self.fog_enabled = True
+        self.fog_color = (0.035, 0.045, 0.065)
+        self.fog_start = 8.0
+        self.fog_end = 45.0
 
     @property
     def selected(self) -> GameObject | None:
@@ -97,6 +102,24 @@ class EditorState:
 
     def request_environment_reload(self) -> None:
         self.environment_reload_requested = True
+
+    def set_skybox_enabled(self, enabled: bool) -> None:
+        self.skybox_enabled = bool(enabled)
+
+    def set_fog_enabled(self, enabled: bool) -> None:
+        self.fog_enabled = bool(enabled)
+
+    def set_fog_color(self, color) -> None:
+        values = tuple(float(value) for value in color)
+        if len(values) != 3 or any(not 0.0 <= value <= 1.0 for value in values):
+            raise ValueError("La couleur du brouillard doit contenir trois valeurs entre 0 et 1.")
+        self.fog_color = values
+
+    def set_fog_range(self, start: float, end: float) -> None:
+        start_value, end_value = float(start), float(end)
+        if not (0.0 <= start_value < end_value <= 10000.0):
+            raise ValueError("La portée du brouillard exige 0 <= début < fin <= 10000.")
+        self.fog_start, self.fog_end = start_value, end_value
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
         """Ajuste l'objet principal ; les autres restent sélectionnés."""
