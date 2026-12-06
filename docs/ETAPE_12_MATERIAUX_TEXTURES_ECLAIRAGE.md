@@ -27,6 +27,32 @@ Passer du shader diffus simple à un rendu 3D physiquement inspiré, avec matér
 6. Créer une **Lumière directionnelle** pour remplacer la direction/lumière globale par défaut.
 7. Sauvegarder la scène : les paramètres des matériaux et lumières sont conservés.
 
+## Exemple d'API Python
+
+```python
+from engine.material import Material
+from engine.geometry import MeshComponent, create_cube
+from engine.math import Vector3
+from engine.scene import DirectionalLightComponent, GameObject, PointLightComponent
+
+metal = Material(
+    base_color=(0.35, 0.38, 0.42),
+    metallic=0.9,
+    roughness=0.24,
+    texture_path="assets/textures/metal.png",
+    uv_tiling=(2.0, 2.0),
+)
+crate = GameObject("Caisse métallique")
+crate.add_component(MeshComponent(create_cube(), metal))
+
+lamp = GameObject("Lampe rouge")
+lamp.transform.position = Vector3(1.0, 2.0, 0.0)
+lamp.add_component(PointLightComponent((1.0, 0.08, 0.04), 28.0, 10.0))
+
+moon = GameObject("Lumière lunaire")
+moon.add_component(DirectionalLightComponent(Vector3(0.2, -1.0, -0.1), (0.45, 0.55, 0.85), 0.8))
+```
+
 ## Limites techniques connues
 
 - Le shader est un PBR direct simplifié : pas encore d'IBL, de cartes HDRI, de maps normal/roughness/metallic séparées, de light baking ni de gestion complète des couleurs sRGB.
