@@ -803,6 +803,10 @@ class EditorUISystem(EngineSystem):
         if self.player_system is not None and self.player_system.last_interaction:
             imgui.text_wrapped(self.player_system.last_interaction)
         imgui.text_disabled("ZQSD / WASD bouger | Maj courir | Espace sauter | E interagir | Échap quitter")
+        inventory = self.player_system.inventory
+        if inventory is not None:
+            contents = ", ".join(f"{key} x{value}" for key, value in sorted(inventory.items.items()))
+            imgui.text("Inventaire : " + (contents if contents else "vide"))
         imgui.end()
 
     def render(self) -> None:
