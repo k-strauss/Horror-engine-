@@ -23,10 +23,11 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 11 : gizmos améliorés, modes visuels Déplacer/Tourner/Échelle, repères Local/Monde, accrochage et calculs de manipulation testés.
 - [x] Étape 12 : matériaux PBR simplifiés, textures albedo UV, lumières ponctuelles/directionnelles, inspecteur et sauvegarde JSON v2 compatible v1.
 - [x] Étape 13 : ombres directionnelles dynamiques par shadow mapping 2048², passe de profondeur GPU, filtrage PCF 3 × 3, actualisation par frame et interrupteur dans l'éditeur.
+- [x] Étape 14 : ombres omnidirectionnelles pour la première lumière ponctuelle active, cubemap de profondeur 1024² (six faces), profondeur radiale, filtrage multi-échantillons et réglage séparé dans l'éditeur.
 
 ### Conversations suivantes
 
-- Ombres des lumières ponctuelles, cascaded shadow maps, éclairage indirect, HDRI/IBL, maps de normales et de rugosité, brouillard et post-traitement.
+- Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, éclairage indirect, HDRI/IBL, maps de normales et de rugosité, brouillard et post-traitement.
 - Physique, audio 3D et systèmes d'horreur.
 - Compilation du moteur Windows et export des jeux créés.
 
@@ -53,7 +54,8 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ. Les poignées changent selon le mode : flèches, anneaux ou poignées d'échelle.
 - **Repère** : Local oriente les axes selon l'objet et sa hiérarchie ; Monde utilise les axes globaux. Le gizmo d'échelle reste en repère local pour éviter de promettre une échelle monde non uniforme incorrecte.
 - **Accrochage** : option désactivée par défaut ; lorsqu'elle est activée, le déplacement s'aligne sur 0,25 unité, la rotation sur 15° et l'échelle sur 0,1.
-- **Ombres dynamiques** : activées par défaut ; une passe de profondeur directionnelle est recalculée à chaque image. La case dans la barre inférieure permet de les désactiver pour gagner en performances.
+- **Ombres dynamiques** : activées par défaut ; la carte directionnelle est recalculée à chaque image. La case dans la barre inférieure permet de les désactiver.
+- **Ombres ponctuelles** : activées par défaut ; la première lumière ponctuelle active projette des ombres dans toutes les directions via une cubemap 1024² et six passes de profondeur. La case dédiée permet de les désactiver. Les autres lumières ponctuelles éclairent sans projeter d'ombre.
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
@@ -117,6 +119,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 11 — Gizmos de transformation](docs/ETAPE_11_GIZMOS_TRANSFORMATION.md)
 - [Étape 12 — Matériaux, textures et éclairage](docs/ETAPE_12_MATERIAUX_TEXTURES_ECLAIRAGE.md)
 - [Étape 13 — Ombres dynamiques](docs/ETAPE_13_OMBRES_DYNAMIQUES.md)
+- [Étape 14 — Ombres des lumières ponctuelles](docs/ETAPE_14_OMBRES_PONCTUELLES.md)
 
 ## Structure actuelle
 
