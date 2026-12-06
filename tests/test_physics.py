@@ -91,5 +91,13 @@ class PhysicsTests(unittest.TestCase):
         self.assertEqual(obj.transform.position, Vector3.ZERO)
 
 
+    def test_collider_offset_uses_world_transform(self):
+        obj = self.add_box("Décalé")
+        obj.transform.position = Vector3(3, 0, 0)
+        obj.get_component(BoxColliderComponent).offset = Vector3(1, 0, 0)
+        bodies = self.physics._bodies()
+        self.assertEqual(bodies[0].center, Vector3(4, 0, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
