@@ -65,7 +65,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 8)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
@@ -302,6 +302,12 @@ class SceneSerializationTests(unittest.TestCase):
         lock = restored.find_by_name("Porte")[0].get_component(LockedDoorComponent)
         self.assertTrue(lock.locked)
         self.assertTrue(lock.consume_key)
+
+    def test_version_seven_scenes_remain_supported(self):
+        data = SceneSerializer.to_dict(self.make_scene())
+        data["version"] = 7
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.name, "Laboratoire abandonné")
 
     def test_version_six_scenes_remain_supported(self):
         data = SceneSerializer.to_dict(self.make_scene())
