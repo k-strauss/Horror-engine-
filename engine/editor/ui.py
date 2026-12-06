@@ -272,7 +272,7 @@ class EditorUISystem(EngineSystem):
     def _draw_tools(self) -> None:
         width, height = pygame.display.get_window_size()
         imgui.set_next_window_position(270, max(10, height - 90))
-        imgui.set_next_window_size(max(300, width - 590), 112)
+        imgui.set_next_window_size(max(300, width - 590), 160)
         imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
         for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
             if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
@@ -306,6 +306,24 @@ class EditorUISystem(EngineSystem):
         changed, point_shadows_enabled = imgui.checkbox("Ombres ponctuelles", self.state.point_shadows_enabled)
         if changed:
             self.state.set_point_shadows_enabled(point_shadows_enabled)
+        changed, environment_enabled = imgui.checkbox("Éclairage environnemental IBL", self.state.environment_enabled)
+        if changed:
+            self.state.set_environment_enabled(environment_enabled)
+        imgui.same_line()
+        changed, environment_intensity = imgui.slider_float(
+            "Intensité IBL", self.state.environment_intensity, 0.0, 5.0
+        )
+        if changed:
+            self.state.set_environment_intensity(environment_intensity)
+        changed, environment_path = imgui.input_text(
+            "Panorama équirectangulaire", self.state.environment_path, 260
+        )
+        if changed:
+            self.state.environment_path = environment_path
+        imgui.same_line()
+        if imgui.button("Charger IBL"):
+            self.state.request_environment_reload()
+        imgui.text_disabled(self.state.environment_status)
         imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
