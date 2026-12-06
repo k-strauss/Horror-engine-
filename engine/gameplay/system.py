@@ -27,6 +27,7 @@ class PlayerControllerSystem(EngineSystem):
         self.last_prompt = ""
         self.last_target = None
         self._mouse_captured = False
+        self._jump_requested = False
 
     def _find_player(self):
         for obj in self.scene_system.active_scene.iter_objects():
@@ -60,6 +61,8 @@ class PlayerControllerSystem(EngineSystem):
             pygame.event.set_grab(True)
             pygame.mouse.set_visible(False)
             self._mouse_captured = True
+            self._jump_requested = False
+            self.viewport.state.clear_selection()
             pygame.mouse.get_rel()
             return True
         self.play_mode = False
@@ -69,6 +72,7 @@ class PlayerControllerSystem(EngineSystem):
         self._editor_camera = None
         self.player = self.controller = None
         self.last_prompt = ""
+        self._jump_requested = False
         if self._mouse_captured:
             pygame.event.set_grab(False)
             pygame.mouse.set_visible(True)
@@ -84,6 +88,8 @@ class PlayerControllerSystem(EngineSystem):
                 self.set_play_mode(False)
             elif event.key == pygame.K_e:
                 self.interact()
+            elif event.key == pygame.K_SPACE:
+                self._jump_requested = True
         elif event.type == pygame.MOUSEMOTION:
             if self.controller is not None:
                 dx, dy = getattr(event, "rel", (0, 0))
@@ -138,8 +144,9 @@ class PlayerControllerSystem(EngineSystem):
         vertical = body.velocity.y
         if grounded and vertical < 0.0:
             vertical = 0.0
-        if keys[pygame.K_SPACE] and grounded and self.controller.jump_speed > 0.0:
+        if self._jump_requested and grounded and self.controller.jump_speed > 0.0:
             vertical = self.controller.jump_speed
+        self._jump_requested = False
         body.velocity = Vector3(direction.x * speed, vertical, direction.z * speed)
         self.camera.position = self.player.world_position + Vector3(0.0, self.controller.eye_height, 0.0)
         hit = self.physics_system.raycast(
