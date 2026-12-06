@@ -187,6 +187,7 @@ class PhysicsSystem(EngineSystem):
 
         contacts: set[tuple[str, str]] = set()
         contact_count = 0
+        self.last_narrowphase_tests = 0
         for first, second in candidates:
             overlap = (
                 min(first.maximum.x, second.maximum.x) - max(first.minimum.x, second.minimum.x),
