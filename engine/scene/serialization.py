@@ -35,7 +35,7 @@ class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
     Version 9 ajoute les composants de scintillement horrifique ; version 8 ajoute les surfaces, obstacles et liens de navigation ; version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
-    maillages, matériaux PBR et lumières. Les versions 1 à 7 restent prises en charge.
+    maillages, matériaux PBR et lumières. Les versions 1 à 8 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
 
