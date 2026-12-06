@@ -360,16 +360,90 @@ class MeshRenderer:
             glDrawArrays(GL_LINES, 0, len(vertices) // 3)
         glBindVertexArray(0)
 
-    def draw(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4,
-             color: tuple[float, float, float] = (0.72, 0.76, 0.82)) -> None:
+    def _load_texture(self, texture_path: str) -> int:
+        path = Path(texture_path).expanduser().resolve()
+        key = str(path)
+        cached = self._textures.get(key)
+        if cached is not None:
+            return cached
+        if not path.is_file():
+            raise FileNotFoundError(f"Texture introuvable : {path}")
+        surface = pygame.image.load(str(path)).convert_alpha()
+        pixels = pygame.image.tostring(surface, "RGBA", True)
+        texture = glGenTextures(1)
+        try:
+            glBindTexture(GL_TEXTURE_2D, texture)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
+            glTexImage2D(
+                GL_TEXTURE_2D, 0, GL_RGBA, surface.get_width(), surface.get_height(),
+                0, GL_RGBA, GL_UNSIGNED_BYTE, pixels,
+            )
+        except Exception:
+            glDeleteTextures(1, [texture])
+            raise
+        self._textures[key] = texture
+        return texture
+
+    def draw(
+        self,
+        mesh: MeshData,
+        model: Matrix4,
+        view: Matrix4,
+        projection: Matrix4,
+        color: tuple[float, float, float] = (0.72, 0.76, 0.82),
+        *,
+        material: Material | None = None,
+        camera_position: Vector3 = Vector3(0.0, 3.0, 8.0),
+        directional_light: tuple[Vector3, tuple[float, float, float], float] | None = None,
+        point_lights: tuple[tuple[Vector3, tuple[float, float, float], float, float], ...] = (),
+        ambient_strength: float = 0.12,
+    ) -> None:
         if not self.initialized:
             raise RuntimeError("Le MeshRenderer doit être initialisé avec un contexte OpenGL actif.")
+        surface = material or Material(base_color=color)
+        if not isinstance(surface, Material):
+            raise TypeError("draw attend un Material ou None.")
+        if not 0.0 <= ambient_strength <= 10.0:
+            raise ValueError("L'éclairage ambiant doit être compris entre 0 et 10.")
         gpu_mesh = self._get_mesh(mesh)
         glUseProgram(self.program)
         self._set_matrix("u_model", model)
         self._set_matrix("u_view", view)
         self._set_matrix("u_projection", projection)
+        glUniform1i(self._uniforms["u_unlit"], 0)
+        glUniform3f(self._uniforms["u_camera_position"], *camera_position.to_tuple())
+        glUniform3f(self._uniforms["u_base_color"], *surface.base_color)
+        glUniform3f(self._uniforms["u_emissive"], *surface.emissive)
+        glUniform1f(self._uniforms["u_metallic"], surface.metallic)
+        glUniform1f(self._uniforms["u_roughness"], surface.roughness)
+        glUniform1f(self._uniforms["u_ambient_strength"], ambient_strength)
+        if directional_light is None:
+            direction, light_color, intensity = Vector3(-0.45, -0.85, -0.35), (1.0, 0.96, 0.88), 2.0
+        else:
+            direction, light_color, intensity = directional_light
+        glUniform3f(self._uniforms["u_light_direction"], *direction.normalized().to_tuple())
+        glUniform3f(self._uniforms["u_light_color"], *light_color)
+        glUniform1f(self._uniforms["u_light_intensity"], intensity)
+        selected_lights = point_lights[:8]
+        glUniform1i(self._uniforms["u_point_count"], len(selected_lights))
+        for index, (position, light_rgb, light_power, light_range) in enumerate(selected_lights):
+            glUniform3f(self._uniforms[f"u_point_positions[{index}]"], *position.to_tuple())
+            glUniform3f(self._uniforms[f"u_point_colors[{index}]"], *light_rgb)
+            glUniform1f(self._uniforms[f"u_point_intensities[{index}]"], light_power)
+            glUniform1f(self._uniforms[f"u_point_ranges[{index}]"], light_range)
         glUniform3f(self._uniforms["u_color"], *color)
+        if surface.texture_path:
+            texture = self._load_texture(surface.texture_path)
+            glActiveTexture(GL_TEXTURE0)
+            glBindTexture(GL_TEXTURE_2D, texture)
+            glUniform1i(self._uniforms["u_albedo_texture"], 0)
+            glUniform1i(self._uniforms["u_has_texture"], 1)
+        else:
+            glUniform1i(self._uniforms["u_has_texture"], 0)
+        glUniform2f(self._uniforms["u_uv_tiling"], *surface.uv_tiling)
         glBindVertexArray(gpu_mesh.vao)
         glDrawElements(GL_TRIANGLES, gpu_mesh.index_count, GL_UNSIGNED_INT, None)
         glBindVertexArray(0)
@@ -387,6 +461,7 @@ class MeshRenderer:
         self._set_matrix("u_view", view)
         self._set_matrix("u_projection", projection)
         glUniform3f(self._uniforms["u_color"], *color)
+        glUniform1i(self._uniforms["u_unlit"], 1)
         glEnable(GL_POLYGON_OFFSET_LINE)
         glPolygonOffset(-1.0, -1.0)
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)
@@ -407,6 +482,9 @@ class MeshRenderer:
             glDeleteBuffers(2, [gpu.vertex_buffer, gpu.index_buffer])
             glDeleteVertexArrays(1, [gpu.vao])
         self._meshes.clear()
+        if self._textures:
+            glDeleteTextures(len(self._textures), list(self._textures.values()))
+        self._textures.clear()
         for buffer_id in (self._grid_vbo, self._gizmo_vbo):
             if buffer_id:
                 glDeleteBuffers(1, [buffer_id])
