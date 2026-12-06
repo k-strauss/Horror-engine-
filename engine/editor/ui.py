@@ -666,13 +666,30 @@ class EditorUISystem(EngineSystem):
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
 
+    def _draw_play_overlay(self) -> None:
+        width, height = pygame.display.get_window_size()
+        imgui.set_next_window_position(max(0, width * 0.5 - 110), max(0, height * 0.5 - 70))
+        imgui.set_next_window_size(220, 140)
+        flags = imgui.WINDOW_NO_TITLE_BAR | imgui.WINDOW_NO_RESIZE | imgui.WINDOW_NO_MOVE | imgui.WINDOW_NO_BACKGROUND
+        imgui.begin("Réticule et aide", False, flags)
+        imgui.text("+")
+        if self.player_system is not None and self.player_system.last_prompt:
+            imgui.text("E — " + self.player_system.last_prompt)
+        if self.player_system is not None and self.player_system.last_interaction:
+            imgui.text_wrapped(self.player_system.last_interaction)
+        imgui.text_disabled("WASD bouger | Maj courir | Espace sauter | E interagir | Échap quitter")
+        imgui.end()
+
     def render(self) -> None:
         if not self._initialized or self.backend is None:
             return
-        self.state.validate_selection()
-        self._draw_hierarchy()
-        self._draw_inspector()
-        self._draw_tools()
+        if self.player_system is not None and self.player_system.play_mode:
+            self._draw_play_overlay()
+        else:
+            self.state.validate_selection()
+            self._draw_hierarchy()
+            self._draw_inspector()
+            self._draw_tools()
         imgui.render()
         self.backend.render(imgui.get_draw_data())
 
