@@ -1,6 +1,7 @@
 """Tests unitaires de l'IA, A* et santé."""
 import unittest
-from engine.gameplay import HealthComponent, MonsterAIComponent, NavigationGrid, MonsterAISystem, PlayerControllerComponent
+from engine.gameplay import HealthComponent, MonsterAIComponent, NavigationGrid, PlayerControllerComponent
+from engine.gameplay.ai_system import MonsterAISystem
 from engine.math import Transform, Vector3
 from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
 from engine.scene import GameObject, Scene, SceneSystem
