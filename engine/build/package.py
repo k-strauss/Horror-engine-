@@ -85,6 +85,11 @@ class ProjectPackager:
                         raise ValueError(f"Collision de chemins insensible à la casse : {relative}")
                     seen_casefold.add(folded)
                     selected.append((relative, resolved))
+        asset_index = root / ".horror_assets.json"
+        if asset_index.exists():
+            if asset_index.is_symlink() or not asset_index.is_file():
+                raise ValueError("L'index d'assets est invalide ou symbolique.")
+            selected.append((cls._safe_relative(asset_index.resolve(), root), asset_index.resolve()))
         manifest = project.manifest_path
         if not manifest.is_file() or manifest.is_symlink():
             raise FileNotFoundError("Le manifeste project.horror est absent ou invalide.")
