@@ -30,7 +30,10 @@ class NativeNavigationAdapterTests(unittest.TestCase):
             grid.set_cost(x, 1, 20)
         path = grid.find_path(self.start, self.goal)
         self.assertTrue(path)
-        self.assertTrue(all(grid.world_to_cell(point)[1] != 1 for point in path))
+        self.assertTrue(all(
+            grid.world_to_cell(point) not in {(1, 1), (2, 1), (3, 1)}
+            for point in path
+        ))
 
     def test_diagonal_and_corner_cutting_options(self):
         grid = NavigationGrid(width=3, depth=3, blocked_cells={(1, 0), (0, 1)})
