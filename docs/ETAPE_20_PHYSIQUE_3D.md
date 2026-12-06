@@ -12,6 +12,7 @@ Le système est autonome, indépendant d'OpenGL et exécuté à pas fixe pour qu
 - **BoxColliderComponent** : dimensions, décalage local et option déclencheur.
 - **Gravité** : valeur par défaut (0, -9,81, 0), modifiable en direct depuis les Outils.
 - **Pas fixe** : 1/60 s par défaut, accumulateur, maximum de huit sous-pas par image et limitation des grands delta temps.
+- **Broadphase sweep-and-prune** : tri stable des bornes X, élimination rapide des paires disjointes, puis narrow phase AABB sur les candidates ; compteurs de candidates et de tests exposés pour le profilage.
 - **Collisions AABB** : détection boîte contre boîte, correction de pénétration et impulsion normale.
 - **Rebond et frottement** : restitution et frottement combinés de façon simple.
 - **Déclencheurs** : les paires sont détectées et signalées sans correction de position.
@@ -54,6 +55,8 @@ Le système est construit avec `PhysicsSystem(scene_system)` et enregistré aupr
 ```python
 physics.set_gravity(Vector3(0, -9.81, 0))
 physics.set_enabled(True)
+# Compteurs de profilage après chaque pas :
+print(physics.last_broadphase_candidates, physics.last_narrowphase_tests)
 hit = physics.raycast(origin, direction, max_distance=20.0)
 if hit is not None:
     print(hit.game_object.name, hit.point, hit.normal, hit.distance)
@@ -74,7 +77,7 @@ Cette étape constitue un premier moteur physique 3D, pas encore un remplacement
 - Pas de couple, inertie de rotation, friction angulaire, joints, contraintes, ragdolls ou véhicule.
 - Le solveur utilise une correction de pénétration et une impulsion simplifiées. Il ne garantit pas la stabilité d'empilements complexes.
 - Pas de détection continue (CCD) : un objet très rapide ou très petit peut traverser un obstacle entre deux pas.
-- La détection des paires est quadratique (O(n²)) ; aucun arbre BVH, grille spatiale ou broadphase optimisé.
+- La broadphase sweep-and-prune réduit les tests pour les scènes spatialement dispersées, mais son pire cas reste O(n²) lorsque les intervalles X se recouvrent tous ; aucun arbre BVH, grille spatiale ou broadphase multi-axes n'est encore fourni.
 - Les déclencheurs exposent la liste des contacts courants, mais aucun système d'événements Enter/Stay/Exit n'est encore fourni.
 - Le raycast porte sur les colliders boîte uniquement. Il ne remplace pas le picking visuel des triangles.
 - Les transformations hiérarchiques sont prises en compte pour la position et l'échelle, mais les colliders avec décalages complexes sous des parents tournés/non uniformément mis à l'échelle nécessitent encore des tests et améliorations.
