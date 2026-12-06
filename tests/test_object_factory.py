@@ -5,7 +5,7 @@ import unittest
 from engine.editor.object_factory import OBJECT_TYPES, create_editor_object
 from engine.geometry import MeshComponent
 from engine.math import Vector3
-from engine.scene import Scene, SceneSerializer
+from engine.scene import DirectionalLightComponent, PointLightComponent, Scene, SceneSerializer
 
 
 class EditorObjectFactoryTests(unittest.TestCase):
@@ -23,7 +23,12 @@ class EditorObjectFactoryTests(unittest.TestCase):
                     for component in item.components
                     if isinstance(component, MeshComponent)
                 ]
-                self.assertTrue(meshes, f"{kind} doit contenir au moins un maillage")
+                if kind == "light":
+                    self.assertIsNotNone(obj.get_component(PointLightComponent))
+                elif kind == "directional_light":
+                    self.assertIsNotNone(obj.get_component(DirectionalLightComponent))
+                else:
+                    self.assertTrue(meshes, f"{kind} doit contenir au moins un maillage")
 
     def test_compound_prefabs_have_expected_hierarchy(self):
         door = create_editor_object("door")
