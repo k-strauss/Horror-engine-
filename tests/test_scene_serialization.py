@@ -195,7 +195,7 @@ class SceneSerializationTests(unittest.TestCase):
         ))
         scene.add_object(crate)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 4)
+        self.assertEqual(data["version"], 5)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Caisse")[0]
         collider = result.get_component(BoxColliderComponent)
