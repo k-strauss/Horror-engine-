@@ -38,13 +38,19 @@ class HorrorDirectorSystem:
     priority = 190
 
     def __init__(self, scene_system, ai_system=None, rise_speed: float = 2.8,
-                 release_speed: float = 0.65, renderer=None) -> None:
+                 release_speed: float = 0.65, renderer=None, audio_system=None) -> None:
         from engine.scene import SceneSystem
         if not isinstance(scene_system, SceneSystem):
             raise TypeError("HorrorDirectorSystem attend un SceneSystem.")
         self.scene_system = scene_system
         self.ai_system = ai_system
         self.renderer = renderer
+        self.audio_system = audio_system
+        self._base_music_volume = getattr(audio_system, "music_volume", None)
+        self._base_ambience_volume = (
+            audio_system.bus_volumes.get("AMBIANCE")
+            if hasattr(audio_system, "bus_volumes") else None
+        )
         self._base_fog = None
         if renderer is not None and all(hasattr(renderer, name) for name in ("fog_start", "fog_end", "fog_color")):
             self._base_fog = (float(renderer.fog_start), float(renderer.fog_end), tuple(renderer.fog_color))
@@ -112,6 +118,11 @@ class HorrorDirectorSystem:
             self.renderer.fog_end = max(self.renderer.fog_start + 0.5, base_end * (1.0 - 0.24 * self.tension))
             darkness = 1.0 - 0.34 * self.tension
             self.renderer.fog_color = tuple(max(0.0, channel * darkness) for channel in base_color)
+        if self.audio_system is not None:
+            if self._base_music_volume is not None and hasattr(self.audio_system, "set_music_volume"):
+                self.audio_system.set_music_volume(self._base_music_volume * (1.0 - 0.22 * self.tension))
+            if self._base_ambience_volume is not None and hasattr(self.audio_system, "set_bus_volume"):
+                self.audio_system.set_bus_volume("AMBIANCE", self._base_ambience_volume * (0.82 + 0.18 * self.tension))
         from engine.scene import PointLightComponent
         for obj in self.scene_system.active_scene.iter_objects():
             if not obj.active:
@@ -136,5 +147,10 @@ class HorrorDirectorSystem:
         self._base_intensities.clear()
         if self.renderer is not None and self._base_fog is not None:
             self.renderer.fog_start, self.renderer.fog_end, self.renderer.fog_color = self._base_fog
+        if self.audio_system is not None:
+            if self._base_music_volume is not None and hasattr(self.audio_system, "set_music_volume"):
+                self.audio_system.set_music_volume(self._base_music_volume)
+            if self._base_ambience_volume is not None and hasattr(self.audio_system, "set_bus_volume"):
+                self.audio_system.set_bus_volume("AMBIANCE", self._base_ambience_volume)
         self.tension = 0.0
         self.elapsed = 0.0
