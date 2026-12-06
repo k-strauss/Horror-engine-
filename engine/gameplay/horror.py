@@ -122,7 +122,7 @@ class HorrorDirectorSystem:
             if self._base_music_volume is not None and hasattr(self.audio_system, "set_music_volume"):
                 self.audio_system.set_music_volume(self._base_music_volume * (1.0 - 0.22 * self.tension))
             if self._base_ambience_volume is not None and hasattr(self.audio_system, "set_bus_volume"):
-                self.audio_system.set_bus_volume("AMBIANCE", self._base_ambience_volume * (0.82 + 0.18 * self.tension))
+                self.audio_system.set_bus_volume("AMBIANCE", min(1.0, self._base_ambience_volume * (1.0 + 0.18 * self.tension)))
         from engine.scene import PointLightComponent
         for obj in self.scene_system.active_scene.iter_objects():
             if not obj.active:
