@@ -29,11 +29,12 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 - Benchmark reproductible avec graine fixe, échauffement, médiane et p95 ; la CI vérifie son exécution, sans seuil de performance lié à la machine.
 - État : API et tests réalisés. Le benchmark comparatif sur machines cibles et l'optimisation par profilage restent à mener lors de l'étape 36.
 
-### 26 — Navigation de production
-- Construction de navigation depuis géométrie/colliders, régions et obstacles dynamiques.
-- Requêtes asynchrones, cache de chemins, invalidation locale.
-- Pentes, escaliers, hauteur libre, rayons d'agents, plusieurs étages et liens de saut/portes.
-- Plus tard : navmesh polygonal et génération/reconstruction en arrière-plan.
+### 26 — Navigation de production — réalisé sur base de colliders, réserves géométriques
+- Grille XZ multi-couches construite depuis des BoxCollider marqués comme surfaces marchables ; régions filtrables.
+- Obstacles statiques et runtime, rayon/hauteur d'agent, limites de pas et de pente déclarée.
+- Requêtes asynchrones, cache et invalidation locale, reconstruction complète.
+- Navigation multi-étages via liens explicites (escaliers, portes, sauts, ascenseurs).
+- Réserves : bake polygonal depuis triangles MeshComponent, estimation réelle des normales/pentes, bake incrémental en arrière-plan et validation de grandes scènes restent à faire.
 
 ### 27 — IA avancée
 - Perception sensorielle découplée (vision, audition, toucher, mémoire).
@@ -121,4 +122,4 @@ Ce document transforme les limites connues des étapes 1 à 23 en lots de dével
 
 ## État
 
-Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. Les lots 26 à 37 restent à réaliser ; leur présence dans cette roadmap ne signifie pas qu'ils sont déjà codés.
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders, avec les réserves listées ci-dessus. Les étapes 27 à 37 restent à réaliser ; les réserves matérielles des étapes 24 à 26 demeurent à valider.
