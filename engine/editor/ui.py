@@ -619,7 +619,7 @@ class EditorUISystem(EngineSystem):
         if self.player_system is not None and self.player_system.play_mode:
             if self.player_system.last_prompt:
                 imgui.text("E — " + self.player_system.last_prompt)
-            imgui.text_disabled("WASD : bouger | Maj : courir | Espace : sauter | E : interagir | Échap : quitter")
+            imgui.text_disabled("ZQSD / WASD : bouger | Maj : courir | Espace : sauter | E : interagir | Échap : quitter")
         imgui.separator()
         imgui.text("PHYSIQUE 3D")
         if self.physics_system is None:
@@ -677,7 +677,7 @@ class EditorUISystem(EngineSystem):
             imgui.text("E — " + self.player_system.last_prompt)
         if self.player_system is not None and self.player_system.last_interaction:
             imgui.text_wrapped(self.player_system.last_interaction)
-        imgui.text_disabled("WASD bouger | Maj courir | Espace sauter | E interagir | Échap quitter")
+        imgui.text_disabled("ZQSD / WASD bouger | Maj courir | Espace sauter | E interagir | Échap quitter")
         imgui.end()
 
     def render(self) -> None:
