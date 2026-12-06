@@ -94,6 +94,18 @@ Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, 
 
 Documentation : [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md).
 
+## Étape 23 — Inventaire, objets ramassables et portes verrouillées
+
+- Ajouter un composant **Inventaire** au joueur depuis l'Inspecteur. L'inventaire gère des emplacements et des piles.
+- Ajouter **Objet ramassable** à un objet de la scène, puis renseigner un identifiant stable, par exemple `cle_laboratoire`.
+- Ajouter **Verrou de porte** à une porte interactive et saisir le même identifiant dans « Clé requise ».
+- En mode FPS, viser l'objet et appuyer sur **E** pour le récupérer. Le HUD affiche le contenu de l'inventaire.
+- Appuyer sur **E** devant la porte pour la déverrouiller, puis une seconde fois pour l'ouvrir. La clé peut être consommée au déverrouillage.
+- Les composants sont sauvegardés en JSON v7 ; les scènes v1 à v6 restent lisibles.
+
+Limites : inventaire sans grille d'icônes, poids, équipement ou conteneurs ; pas de serrures à code/puzzles ; colliders AABB.
+
+Documentation : [Étape 23 — Inventaire, clés et portes verrouillées](docs/ETAPE_23_INVENTAIRE_CLES_PORTES.md).
 ## Audio et ambiance
 
 - **Sources audio** : sélectionner un objet, puis utiliser « Ajouter une source audio » dans l'Inspecteur. Indiquer un chemin de fichier audio (WAV, OGG ou MP3 selon les codecs SDL_mixer disponibles).
