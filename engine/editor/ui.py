@@ -271,8 +271,8 @@ class EditorUISystem(EngineSystem):
 
     def _draw_tools(self) -> None:
         width, height = pygame.display.get_window_size()
-        imgui.set_next_window_position(270, max(10, height - 410))
-        imgui.set_next_window_size(max(300, width - 590), 395)
+        imgui.set_next_window_position(270, max(10, height - 500))
+        imgui.set_next_window_size(max(300, width - 590), 485)
         imgui.begin("Outils de transformation", True, imgui.WINDOW_NO_COLLAPSE)
         for mode, shortcut in (("Déplacer", "W"), ("Tourner", "E"), ("Échelle", "R")):
             if imgui.radio_button(f"{mode} ({shortcut})", self.state.mode == mode):
@@ -378,6 +378,26 @@ class EditorUISystem(EngineSystem):
         )
         if changed:
             self.state.set_film_grain_intensity(grain)
+        imgui.separator()
+        imgui.text("PIPELINE HDR / ÉCLAIRAGE AVANCÉ")
+        changed, bloom_enabled = imgui.checkbox("Bloom lumineux", self.state.bloom_enabled)
+        if changed:
+            self.state.set_bloom_enabled(bloom_enabled)
+        changed, bloom_intensity = imgui.slider_float(
+            "Intensité bloom", self.state.bloom_intensity, 0.0, 5.0
+        )
+        if changed:
+            self.state.set_bloom_intensity(bloom_intensity)
+        changed, volumetric_enabled = imgui.checkbox(
+            "Brouillard volumétrique", self.state.volumetric_fog_enabled
+        )
+        if changed:
+            self.state.set_volumetric_fog_enabled(volumetric_enabled)
+        changed, fog_density = imgui.slider_float(
+            "Densité volumétrique", self.state.volumetric_fog_density, 0.0, 0.5
+        )
+        if changed:
+            self.state.set_volumetric_fog_density(fog_density)
         imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
