@@ -31,13 +31,14 @@ class MonsterAIComponent(Component):
     def __init__(self, walk_speed=2.0, chase_speed=4.0, sight_range=14.0,
                  field_of_view=105.0, hearing_range=10.0, attack_range=1.6,
                  attack_damage=15.0, attack_cooldown=1.2, search_duration=5.0,
-                 patrol_points=()):
+                 patrol_points=(), hearing_occlusion=0.22):
         super().__init__()
         self.walk_speed=_n(walk_speed,"Vitesse patrouille",.1,20)
         self.chase_speed=_n(chase_speed,"Vitesse poursuite",.1,30)
         self.sight_range=_n(sight_range,"Portée de vue",.5,100)
         self.field_of_view=_n(field_of_view,"Champ de vision",1,360)
         self.hearing_range=_n(hearing_range,"Portée auditive",0,100)
+        self.hearing_occlusion=_n(hearing_occlusion,"Atténuation auditive par obstacle",0,1)
         self.attack_range=_n(attack_range,"Portée attaque",.2,10)
         self.attack_damage=_n(attack_damage,"Dégâts",0,1000)
         self.attack_cooldown=_n(attack_cooldown,"Délai attaque",.1,30)
