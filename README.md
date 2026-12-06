@@ -249,6 +249,10 @@ Placer le module compilé `_horror_native` dans un emplacement présent dans `PY
 
 Le code C++ se trouve dans `native/`. Il est isolé de l'éditeur et du rendu : les prochaines migrations devront suivre le même principe, avec une API testable et un fallback tant que le port natif n'est pas validé.
 
+## Noyau natif et benchmark A*
+
+L'étape 25 ajoute un A* C++20 avec coûts de terrain, déplacement en 4/8 directions, prévention configurable des diagonales à travers les coins et fallback Python. Voir [documentation étape 25](docs/ETAPE_25_NOYAU_NATIF_NAVIGATION.md). Benchmark reproductible : `python benchmarks/benchmark_navigation.py --size 128 --density 0.16 --seed 20261206 --warmup 3 --iterations 25`.
+
 ## Audit et mesures de performance
 
 Le lot 24 ajoute un collecteur léger accessible par `engine.metrics` (temps frame/update/render, moyenne, médiane, p95, maximum, compteurs, jauges et mémoire Python si `tracemalloc` est actif). Exemple : `engine.metrics.snapshot()`. Les compteurs draw calls et la mémoire GPU doivent encore être raccordés au backend de rendu ; voir [Audit étape 24](docs/AUDIT_ETAPE_24.md).
