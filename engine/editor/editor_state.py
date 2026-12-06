@@ -41,6 +41,10 @@ class EditorState:
         self.postprocess_enabled = True
         self.vignette_intensity = 0.32
         self.film_grain_intensity = 0.035
+        self.bloom_enabled = True
+        self.bloom_intensity = 0.85
+        self.volumetric_fog_enabled = True
+        self.volumetric_fog_density = 0.035
 
     @property
     def selected(self) -> GameObject | None:
@@ -154,6 +158,24 @@ class EditorState:
         if not 0.0 <= value <= 0.25:
             raise ValueError("Le grain doit être entre 0 et 0,25.")
         self.film_grain_intensity = value
+
+    def set_bloom_enabled(self, enabled: bool) -> None:
+        self.bloom_enabled = bool(enabled)
+
+    def set_bloom_intensity(self, intensity: float) -> None:
+        value = float(intensity)
+        if not 0.0 <= value <= 5.0:
+            raise ValueError("L'intensité du bloom doit être entre 0 et 5.")
+        self.bloom_intensity = value
+
+    def set_volumetric_fog_enabled(self, enabled: bool) -> None:
+        self.volumetric_fog_enabled = bool(enabled)
+
+    def set_volumetric_fog_density(self, density: float) -> None:
+        value = float(density)
+        if not 0.0 <= value <= 2.0:
+            raise ValueError("La densité volumétrique doit être entre 0 et 2.")
+        self.volumetric_fog_density = value
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
         """Ajuste l'objet principal ; les autres restent sélectionnés."""
