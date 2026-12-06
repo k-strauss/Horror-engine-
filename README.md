@@ -25,10 +25,11 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 13 : ombres directionnelles dynamiques par shadow mapping 2048², passe de profondeur GPU, filtrage PCF 3 × 3, actualisation par frame et interrupteur dans l'éditeur.
 - [x] Étape 14 : ombres omnidirectionnelles pour la première lumière ponctuelle active, cubemap de profondeur 1024² (six faces), profondeur radiale, filtrage multi-échantillons et réglage séparé dans l'éditeur.
 - [x] Étape 15 : éclairage indirect IBL par environnement cubemap, chargement de panoramas équirectangulaires PNG/JPG, génération des six faces et mipmaps, éclairage diffus ambiant, réflexions spéculaires approximées et réglages dans l'éditeur.
+- [x] Étape 16 : affichage du panorama en skybox cubemap, brouillard atmosphérique de distance avec couleur et portée réglables, contrôles dans l'éditeur et nettoyage des ressources GPU.
 
 ### Conversations suivantes
 
-- Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, skybox, maps de normales et de rugosité, brouillard et post-traitement.
+- Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, maps de normales et de rugosité, brouillard volumétrique et post-traitement.
 - Physique, audio 3D et systèmes d'horreur.
 - Compilation du moteur Windows et export des jeux créés.
 
@@ -58,6 +59,8 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 - **Ombres dynamiques** : activées par défaut ; la carte directionnelle est recalculée à chaque image. La case dans la barre inférieure permet de les désactiver.
 - **Ombres ponctuelles** : activées par défaut ; la première lumière ponctuelle active projette des ombres dans toutes les directions via une cubemap 1024² et six passes de profondeur. La case dédiée permet de les désactiver. Les autres lumières ponctuelles éclairent sans projeter d'ombre.
 - **Éclairage environnemental IBL** : activé par défaut avec un environnement procédural sombre. Dans la barre Outils, saisir le chemin d'un panorama PNG/JPG équirectangulaire (largeur au moins deux fois la hauteur), puis cliquer sur **Charger IBL**. L'intensité est réglable entre 0 et 5. Le panorama est converti en cubemap 64² avec mipmaps ; il alimente l'éclairage ambiant diffus et les réflexions spéculaires approximées. Ce pipeline accepte des images LDR, pas encore les fichiers HDR/EXR pleine dynamique.
+- **Skybox** : activé par défaut ; affiche la cubemap de l'environnement autour de la scène, sans suivre la translation de la caméra. Le bouton « Afficher le skybox » permet de masquer le fond sans couper l'IBL.
+- **Brouillard atmosphérique** : activé par défaut, appliqué aux surfaces éclairées selon leur distance à la caméra. La couleur RGB, le début et la fin du brouillard sont réglables dans le panneau Outils. Il s'agit d'un brouillard de distance (pas d'un brouillard volumétrique avec rayons lumineux).
 - **Clavier** : W/E/R choisissent le mode ; X/Y/Z/T choisissent l'axe ; flèches et Page précédente/suivante ajustent l'objet sélectionné. Lorsque rien n'est sélectionné, WASD et Q/E pilotent la caméra.
 - **Échap** : fermer le moteur.
 
@@ -123,6 +126,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 13 — Ombres dynamiques](docs/ETAPE_13_OMBRES_DYNAMIQUES.md)
 - [Étape 14 — Ombres des lumières ponctuelles](docs/ETAPE_14_OMBRES_PONCTUELLES.md)
 - [Étape 15 — Éclairage environnemental IBL](docs/ETAPE_15_ENVIRONNEMENT_IBL.md)
+- [Étape 16 — Skybox et brouillard atmosphérique](docs/ETAPE_16_SKYBOX_BROUILLARD.md)
 
 ## Structure actuelle
 
