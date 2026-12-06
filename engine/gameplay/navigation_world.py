@@ -295,10 +295,12 @@ class NavigationWorld:
                 best, distance = node, d2
         return best if distance <= max(4.0, self.max_step_height**2+1.0) else None
 
-    def _path(self, start, goal):
+    def _path(self, start, goal, allowed_regions=None):
         bake = self._bake
         source, target = self._nearest_node(start), self._nearest_node(goal)
         if source is None or target is None:
+            return []
+        if allowed_regions is not None and (bake.regions[source] not in allowed_regions or bake.regions[target] not in allowed_regions):
             return []
         extra = tuple(self._dynamic_obstacles.values())
         if self._blocked((source.x+.5)*self.cell_size, (source.z+.5)*self.cell_size,
@@ -331,6 +333,8 @@ class NavigationWorld:
             edges = list(bake.adjacency.get(current, ()))
             edges.extend((b, cost) for a, b, cost in links if a == current)
             for neighbor, edge_cost in edges:
+                if allowed_regions is not None and bake.regions[neighbor] not in allowed_regions:
+                    continue
                 px, pz = (neighbor.x+.5)*self.cell_size, (neighbor.z+.5)*self.cell_size
                 if self._blocked(px, pz, bake.heights[neighbor], bake.obstacles, extra):
                     continue
@@ -345,25 +349,32 @@ class NavigationWorld:
                     heapq.heappush(queue, (candidate+heuristic, candidate, neighbor))
         return []
 
-    def find_path(self, start: Vector3, goal: Vector3, *, use_cache=True):
+    def find_path(self, start: Vector3, goal: Vector3, *, use_cache=True, allowed_regions=None):
         if not isinstance(start, Vector3) or not isinstance(goal, Vector3):
             raise TypeError("start et goal doivent être des Vector3.")
         if not all(math.isfinite(v) for v in start.to_tuple()+goal.to_tuple()):
             raise ValueError("Les positions doivent être finies.")
+        if allowed_regions is not None:
+            if isinstance(allowed_regions, str):
+                allowed_regions = (allowed_regions,)
+            else:
+                allowed_regions = tuple(sorted(set(allowed_regions)))
+            if not allowed_regions or any(not isinstance(item, str) or not item.strip() for item in allowed_regions):
+                raise ValueError("allowed_regions doit contenir des identifiants non vides.")
         with self._lock:
             self._ensure_open()
-            key = (start, goal)
+            key = (start, goal, allowed_regions)
             if use_cache and key in self._cache:
                 return list(self._cache[key])
-            result = self._path(start, goal)
+            result = self._path(start, goal, allowed_regions)
             if use_cache:
                 self._cache[key] = tuple(result)
             return result
 
-    def find_path_async(self, start: Vector3, goal: Vector3, *, use_cache=True) -> Future:
+    def find_path_async(self, start: Vector3, goal: Vector3, *, use_cache=True, allowed_regions=None) -> Future:
         with self._lock:
             self._ensure_open()
-        return self._executor.submit(self.find_path, start, goal, use_cache=use_cache)
+        return self._executor.submit(self.find_path, start, goal, use_cache=use_cache, allowed_regions=allowed_regions)
 
     def _ensure_open(self):
         if self._closed:
