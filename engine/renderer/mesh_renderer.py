@@ -4,6 +4,8 @@ from array import array
 from dataclasses import dataclass
 import logging
 import math
+from pathlib import Path
+import pygame
 from OpenGL.GL import (
     GL_ARRAY_BUFFER, GL_DYNAMIC_DRAW, GL_ELEMENT_ARRAY_BUFFER, GL_FLOAT, GL_FALSE,
     GL_LINES, GL_STATIC_DRAW, GL_TRIANGLES, GL_UNSIGNED_INT,
@@ -16,34 +18,117 @@ from OpenGL.GL import (
     glCreateShader, glShaderSource, glCompileShader, glGetShaderiv, glGetShaderInfoLog,
     glAttachShader, glLinkProgram, glGetProgramiv, glGetProgramInfoLog, glDeleteShader,
     GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_COMPILE_STATUS, GL_LINK_STATUS,
+    GL_TEXTURE_2D, GL_TEXTURE0, GL_RGBA, GL_UNSIGNED_BYTE, GL_TEXTURE_MIN_FILTER,
+    GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_LINEAR, GL_REPEAT,
+    glActiveTexture, glBindTexture, glDeleteTextures, glGenTextures, glTexImage2D,
+    glTexParameteri, glUniform1f, glUniform1i, glUniform2f,
 )
 from engine.geometry import MeshData
+from engine.material import Material
 from engine.math import Matrix4, Vector3
 
 LOGGER = logging.getLogger("horror_engine.renderer")
 VERTEX_SHADER = """#version 330 core
 layout (location = 0) in vec3 a_position;
 layout (location = 1) in vec3 a_normal;
+layout (location = 2) in vec2 a_uv;
 uniform mat4 u_model;
 uniform mat4 u_view;
 uniform mat4 u_projection;
+out vec3 v_world_position;
 out vec3 v_normal;
+out vec2 v_uv;
 void main() {
     vec4 world_position = u_model * vec4(a_position, 1.0);
+    v_world_position = world_position.xyz;
     v_normal = mat3(transpose(inverse(u_model))) * a_normal;
+    v_uv = a_uv;
     gl_Position = u_projection * u_view * world_position;
 }
 """
 FRAGMENT_SHADER = """#version 330 core
+in vec3 v_world_position;
 in vec3 v_normal;
+in vec2 v_uv;
 uniform vec3 u_color;
+uniform vec3 u_camera_position;
+uniform vec3 u_base_color;
+uniform vec3 u_emissive;
+uniform float u_metallic;
+uniform float u_roughness;
+uniform float u_ambient_strength;
+uniform vec3 u_light_direction;
+uniform vec3 u_light_color;
+uniform float u_light_intensity;
+uniform int u_point_count;
+uniform vec3 u_point_positions[8];
+uniform vec3 u_point_colors[8];
+uniform float u_point_intensities[8];
+uniform float u_point_ranges[8];
+uniform int u_has_texture;
+uniform sampler2D u_albedo_texture;
+uniform vec2 u_uv_tiling;
+uniform int u_unlit;
 out vec4 frag_color;
+const float PI = 3.14159265359;
+float distribution_ggx(vec3 N, vec3 H, float roughness) {
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float NdotH = max(dot(N, H), 0.0);
+    float denominator = NdotH * NdotH * (a2 - 1.0) + 1.0;
+    return a2 / max(PI * denominator * denominator, 0.0001);
+}
+float geometry_schlick_ggx(float NdotV, float roughness) {
+    float r = roughness + 1.0;
+    float k = (r * r) / 8.0;
+    return NdotV / max(NdotV * (1.0 - k) + k, 0.0001);
+}
+float geometry_smith(vec3 N, vec3 V, vec3 L, float roughness) {
+    return geometry_schlick_ggx(max(dot(N,V),0.0), roughness) *
+           geometry_schlick_ggx(max(dot(N,L),0.0), roughness);
+}
+vec3 fresnel_schlick(float cos_theta, vec3 F0) {
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
+}
+vec3 evaluate_light(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
+                    float metallic, float roughness) {
+    vec3 H = normalize(V + L);
+    float NdotL = max(dot(N, L), 0.0);
+    float NdotV = max(dot(N, V), 0.0);
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    vec3 F = fresnel_schlick(max(dot(H, V), 0.0), F0);
+    float D = distribution_ggx(N, H, roughness);
+    float G = geometry_smith(N, V, L, roughness);
+    vec3 specular = (D * G * F) / max(4.0 * NdotV * NdotL, 0.001);
+    vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+    return (kD * albedo / PI + specular) * radiance * NdotL;
+}
 void main() {
-    vec3 normal = normalize(v_normal);
-    vec3 light_direction = normalize(vec3(-0.45, 0.85, 0.35));
-    float diffuse = max(dot(normal, light_direction), 0.0);
-    float lighting = 0.28 + diffuse * 0.72;
-    frag_color = vec4(u_color * lighting, 1.0);
+    if (u_unlit == 1) {
+        frag_color = vec4(u_color, 1.0);
+        return;
+    }
+    vec3 albedo = u_base_color;
+    if (u_has_texture == 1) albedo *= texture(u_albedo_texture, v_uv * u_uv_tiling).rgb;
+    vec3 N = normalize(v_normal);
+    vec3 V = normalize(u_camera_position - v_world_position);
+    float metallic = clamp(u_metallic, 0.0, 1.0);
+    float roughness = clamp(u_roughness, 0.04, 1.0);
+    vec3 result = albedo * u_ambient_strength + u_emissive;
+    vec3 directional_L = normalize(-u_light_direction);
+    result += evaluate_light(N, V, directional_L,
+        u_light_color * u_light_intensity, albedo, metallic, roughness);
+    for (int i = 0; i < u_point_count; ++i) {
+        vec3 delta = u_point_positions[i] - v_world_position;
+        float distance_to_light = length(delta);
+        float attenuation = pow(clamp(1.0 - distance_to_light / u_point_ranges[i], 0.0, 1.0), 2.0);
+        attenuation /= max(distance_to_light * distance_to_light, 0.25);
+        vec3 radiance = u_point_colors[i] * u_point_intensities[i] * attenuation;
+        result += evaluate_light(N, V, normalize(delta), radiance, albedo, metallic, roughness);
+    }
+    result = result / (result + vec3(1.0));
+    result = pow(max(result, vec3(0.0)), vec3(1.0 / 2.2));
+    frag_color = vec4(result, 1.0);
 }
 """
 
@@ -60,6 +145,7 @@ class MeshRenderer:
         self.program = 0
         self._uniforms: dict[str, int] = {}
         self._meshes: dict[int, tuple[MeshData, _GpuMesh]] = {}
+        self._textures: dict[str, int] = {}
         self._grid_vao = self._grid_vbo = self._grid_vertex_count = 0
         self._gizmo_vao = self._gizmo_vbo = 0
         self.initialized = False
@@ -94,8 +180,18 @@ class MeshRenderer:
             glDeleteShader(vertex)
             glDeleteShader(fragment)
         self.program = program
-        self._uniforms = {name: glGetUniformLocation(program, name)
-                          for name in ("u_model", "u_view", "u_projection", "u_color")}
+        uniform_names = (
+            "u_model", "u_view", "u_projection", "u_color", "u_camera_position",
+            "u_base_color", "u_emissive", "u_metallic", "u_roughness",
+            "u_ambient_strength", "u_light_direction", "u_light_color",
+            "u_light_intensity", "u_point_count", "u_has_texture",
+            "u_albedo_texture", "u_uv_tiling", "u_unlit",
+        )
+        self._uniforms = {name: glGetUniformLocation(program, name) for name in uniform_names}
+        for index in range(8):
+            for name in ("u_point_positions", "u_point_colors", "u_point_intensities", "u_point_ranges"):
+                key = f"{name}[{index}]"
+                self._uniforms[key] = glGetUniformLocation(program, key)
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
