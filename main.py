@@ -30,7 +30,7 @@ def create_demo_scene() -> Scene:
     door=GameObject("Porte interactive",Transform(position=Vector3(0,.2,0)))
     door.add_component(MeshComponent(create_cube(1))); door.transform.scale=Vector3(1,2,.16)
     door.add_component(BoxColliderComponent(Vector3.ONE)); door.add_component(InteractableComponent("Ouvrir la porte",2.8,"toggle_door")); door.add_component(LockedDoorComponent("cle_laboratoire")); scene.add_object(door)
-    key=GameObject("Clé du laboratoire",Transform(position=Vector3(1.0,0.0,3.2)))
+    key=GameObject("Clé du laboratoire",Transform(position=Vector3(0.0,0.8,3.5)))
     key.add_component(MeshComponent(create_cube(.3),Material(base_color=(.95,.72,.12),metallic=.8,roughness=.25)))
     key.add_component(BoxColliderComponent(Vector3(.4,.4,.4),is_trigger=True))
     key.add_component(ItemPickupComponent("cle_laboratoire","Clé du laboratoire"))
