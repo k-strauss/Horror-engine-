@@ -15,6 +15,8 @@ _EXPORTS = {
     "InventoryComponent": (".inventory", "InventoryComponent"),
     "ItemPickupComponent": (".inventory", "ItemPickupComponent"),
     "LockedDoorComponent": (".inventory", "LockedDoorComponent"),
+    "HorrorLightFlickerComponent": (".horror", "HorrorLightFlickerComponent"),
+    "HorrorDirectorSystem": (".horror", "HorrorDirectorSystem"),
 }
 
 __all__ = list(_EXPORTS)
