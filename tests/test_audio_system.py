@@ -30,6 +30,10 @@ class AudioSystemTests(unittest.TestCase):
         left, right = self.system._spatial_volume(component, Vector3.ZERO, Vector3.RIGHT)
         self.assertAlmostEqual(left, 0.8)
         self.assertAlmostEqual(right, 0.8)
+        obj.transform.position = Vector3(5, 0, 0)
+        left, right = self.system._spatial_volume(component, Vector3.ZERO, Vector3.RIGHT)
+        self.assertEqual(left, 0.0)
+        self.assertGreater(right, 0.0)
         obj.transform.position = Vector3(20, 0, 0)
         self.assertEqual(self.system._spatial_volume(component, Vector3.ZERO, Vector3.RIGHT), (0.0, 0.0))
 
