@@ -1,6 +1,5 @@
-"""API publique des fonctionnalités de gameplay."""
+"""API publique des composants de gameplay (le système est importable séparément)."""
 from .camera import FirstPersonCamera
 from .components import InteractableComponent, PlayerControllerComponent
-from .system import PlayerControllerSystem
 
-__all__ = ["FirstPersonCamera", "InteractableComponent", "PlayerControllerComponent", "PlayerControllerSystem"]
+__all__ = ["FirstPersonCamera", "InteractableComponent", "PlayerControllerComponent"]
