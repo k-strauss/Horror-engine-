@@ -10,6 +10,8 @@ from .component import Component
 def _color(value: tuple[float, float, float]) -> tuple[float, float, float]:
     if not isinstance(value, (tuple, list)) or len(value) != 3:
         raise ValueError("La couleur d'une lumière doit contenir trois composantes.")
+    if any(isinstance(channel, bool) or not isinstance(channel, (int, float)) for channel in value):
+        raise ValueError("Chaque composante de couleur doit être numérique.")
     result = tuple(float(channel) for channel in value)
     if not all(math.isfinite(channel) and 0.0 <= channel <= 100.0 for channel in result):
         raise ValueError("La couleur d'une lumière doit être finie et comprise entre 0 et 100.")
@@ -35,8 +37,12 @@ class DirectionalLightComponent(Component):
         intensity: float = 2.0,
     ) -> None:
         super().__init__()
-        if not isinstance(direction, Vector3) or direction.length_squared() <= 1e-12:
-            raise ValueError("La direction de la lumière ne peut pas être nulle.")
+        if (
+            not isinstance(direction, Vector3)
+            or not all(math.isfinite(value) for value in direction.to_tuple())
+            or direction.length_squared() <= 1e-12
+        ):
+            raise ValueError("La direction de la lumière doit être un vecteur fini non nul.")
         self.direction = direction.normalized()
         self.color = _color(color)
         self.intensity = _intensity(intensity)
