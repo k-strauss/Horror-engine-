@@ -1,6 +1,6 @@
 """Tests sans périphérique audio pour le système de lecture."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import pygame
 
 from engine.audio.system import AudioSystem
@@ -56,7 +56,7 @@ class AudioSystemTests(unittest.TestCase):
         obj = GameObject("Son")
         component = obj.add_component(AudioSourceComponent("one.wav"))
         self.scene_system.active_scene.add_object(obj)
-        channel = unittest.mock.Mock()
+        channel = Mock()
         channel.get_busy.return_value = False
         with patch.object(self.system, "_load_sound", return_value=object()), patch(
             "pygame.mixer.find_channel", return_value=channel
