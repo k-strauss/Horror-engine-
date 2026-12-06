@@ -25,6 +25,7 @@ from OpenGL.GL import (
     GL_RGB, GL_TEXTURE_MAX_LEVEL, GL_LINEAR_MIPMAP_LINEAR, glGenerateMipmap,
     GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_LINEAR, GL_REPEAT,
     GL_NEAREST, GL_CLAMP_TO_BORDER, GL_TEXTURE_BORDER_COLOR,
+    GL_LEQUAL, GL_LESS, glDepthFunc, glDepthMask,
     GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
     GL_DEPTH_BUFFER_BIT, GL_FRAMEBUFFER_COMPLETE, GL_NONE, GL_POLYGON_OFFSET_FILL,
     glActiveTexture, glBindTexture, glDeleteTextures, glGenTextures, glTexImage2D,
@@ -94,6 +95,10 @@ uniform int u_has_texture;
 uniform sampler2D u_albedo_texture;
 uniform vec2 u_uv_tiling;
 uniform int u_unlit;
+uniform int u_fog_enabled;
+uniform vec3 u_fog_color;
+uniform float u_fog_start;
+uniform float u_fog_end;
 out vec4 frag_color;
 const float PI = 3.14159265359;
 float distribution_ggx(vec3 N, vec3 H, float roughness) {
@@ -198,6 +203,11 @@ void main() {
     }
     result = result / (result + vec3(1.0));
     result = pow(max(result, vec3(0.0)), vec3(1.0 / 2.2));
+    if (u_fog_enabled == 1) {
+        float fog_amount = smoothstep(u_fog_start, u_fog_end, length(u_camera_position - v_world_position));
+        vec3 fog_color_display = pow(max(u_fog_color, vec3(0.0)), vec3(1.0 / 2.2));
+        result = mix(result, fog_color_display, fog_amount);
+    }
     frag_color = vec4(result, 1.0);
 }
 """
@@ -265,6 +275,11 @@ class MeshRenderer:
         self.environment_path: str | None = None
         self.environment_enabled = True
         self.environment_intensity = 0.35
+        self.skybox_enabled = True
+        self.fog_enabled = True
+        self.fog_color = (0.035, 0.045, 0.065)
+        self.fog_start = 8.0
+        self.fog_end = 45.0
         self._grid_vao = self._grid_vbo = self._grid_vertex_count = 0
         self._gizmo_vao = self._gizmo_vbo = 0
         self.initialized = False
@@ -351,6 +366,7 @@ class MeshRenderer:
             "u_albedo_texture", "u_uv_tiling", "u_unlit", "u_shadow_map", "u_shadows_enabled",
             "u_point_shadow_map", "u_point_shadow_enabled", "u_point_shadow_position", "u_point_shadow_far_plane",
             "u_environment_map", "u_environment_enabled", "u_environment_intensity", "u_environment_max_lod",
+            "u_fog_enabled", "u_fog_color", "u_fog_start", "u_fog_end",
         )
         self._uniforms = {name: glGetUniformLocation(program, name) for name in uniform_names}
         for index in range(8):
@@ -842,6 +858,10 @@ class MeshRenderer:
         glUniform1f(self._uniforms["u_metallic"], surface.metallic)
         glUniform1f(self._uniforms["u_roughness"], surface.roughness)
         glUniform1f(self._uniforms["u_ambient_strength"], ambient_strength)
+        glUniform1i(self._uniforms["u_fog_enabled"], 1 if self.fog_enabled else 0)
+        glUniform3f(self._uniforms["u_fog_color"], *self.fog_color)
+        glUniform1f(self._uniforms["u_fog_start"], self.fog_start)
+        glUniform1f(self._uniforms["u_fog_end"], self.fog_end)
         glUniform1i(self._uniforms["u_environment_map"], 3)
         glUniform1i(
             self._uniforms["u_environment_enabled"],
