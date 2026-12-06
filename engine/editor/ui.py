@@ -7,6 +7,8 @@ import pygame
 from engine.audio import AudioSystem
 from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
+from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
+from engine.gameplay.ai_system import MonsterAISystem
 from engine.gameplay.system import PlayerControllerSystem
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
@@ -25,7 +27,7 @@ class EditorUISystem(EngineSystem):
     name = "editor_ui"
     priority = 300
 
-    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None, physics_system: PhysicsSystem | None = None, player_system: PlayerControllerSystem | None = None) -> None:
+    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None, physics_system: PhysicsSystem | None = None, player_system: PlayerControllerSystem | None = None, ai_system: MonsterAISystem | None = None) -> None:
         if not isinstance(scene_system, SceneSystem) or not isinstance(state, EditorState):
             raise TypeError("EditorUISystem attend un SceneSystem et un EditorState.")
         self.scene_system = scene_system
@@ -33,6 +35,7 @@ class EditorUISystem(EngineSystem):
         self.audio_system = audio_system
         self.physics_system = physics_system
         self.player_system = player_system
+        self.ai_system = ai_system
         self._music_path = ""
         self.backend: PygameRenderer | None = None
         self._initialized = False
@@ -469,6 +472,64 @@ class EditorUISystem(EngineSystem):
                 imgui.text("État : " + ("ouverte" if interactable.is_open else "fermée"))
             if imgui.button("Retirer l'interaction"):
                 obj.remove_component(InteractableComponent)
+
+        monster_ai = obj.get_component(MonsterAIComponent)
+        imgui.separator()
+        imgui.text("INTELLIGENCE ARTIFICIELLE DU MONSTRE")
+        if monster_ai is None:
+            if imgui.button("Ajouter une IA de monstre"):
+                obj.add_component(MonsterAIComponent())
+                if obj.get_component(BoxColliderComponent) is None:
+                    obj.add_component(BoxColliderComponent(Vector3(.8, 1.8, .8)))
+                if obj.get_component(RigidBodyComponent) is None:
+                    obj.add_component(RigidBodyComponent(mass=80.0, use_gravity=False, linear_damping=.05))
+        else:
+            changed, enabled = imgui.checkbox("IA active", monster_ai.enabled)
+            if changed: monster_ai.enabled = enabled
+            changed, walk = imgui.input_float("Vitesse patrouille", monster_ai.walk_speed)
+            if changed:
+                try: monster_ai.walk_speed = max(.1, min(20.0, walk))
+                except ValueError: pass
+            changed, chase = imgui.input_float("Vitesse poursuite", monster_ai.chase_speed)
+            if changed:
+                try: monster_ai.chase_speed = max(.1, min(30.0, chase))
+                except ValueError: pass
+            changed, sight = imgui.input_float("Portée de vue", monster_ai.sight_range)
+            if changed:
+                try: monster_ai.sight_range = max(.5, min(100.0, sight))
+                except ValueError: pass
+            changed, fov = imgui.input_float("Champ de vision", monster_ai.field_of_view)
+            if changed:
+                try: monster_ai.field_of_view = max(1.0, min(360.0, fov))
+                except ValueError: pass
+            changed, hearing = imgui.input_float("Portée auditive", monster_ai.hearing_range)
+            if changed:
+                try: monster_ai.hearing_range = max(0.0, min(100.0, hearing))
+                except ValueError: pass
+            changed, attack = imgui.input_float("Portée attaque", monster_ai.attack_range)
+            if changed:
+                try: monster_ai.attack_range = max(.2, min(10.0, attack))
+                except ValueError: pass
+            imgui.text("État IA : " + monster_ai.state)
+            imgui.text(f"Points de patrouille : {len(monster_ai.patrol_points)}")
+            if imgui.button("Réinitialiser l'état IA"): monster_ai.reset_runtime()
+            if imgui.button("Retirer l'IA"): obj.remove_component(MonsterAIComponent)
+        health = obj.get_component(HealthComponent)
+        imgui.separator()
+        imgui.text("POINTS DE VIE")
+        if health is None:
+            if imgui.button("Ajouter 100 points de vie"): obj.add_component(HealthComponent(100))
+        else:
+            changed, maximum = imgui.input_float("Vie maximale", health.maximum)
+            if changed:
+                try:
+                    health.maximum = max(1.0, min(100000.0, maximum))
+                    health.current = min(health.current, health.maximum)
+                except ValueError: pass
+            changed, current = imgui.input_float("Vie actuelle", health.current)
+            if changed: health.current = max(0.0, min(health.maximum, current))
+            imgui.text("État : " + ("Vivant" if health.is_alive else "Éliminé"))
+            if imgui.button("Retirer les points de vie"): obj.remove_component(HealthComponent)
 
         imgui.separator()
         imgui.text("COMPOSANTS")

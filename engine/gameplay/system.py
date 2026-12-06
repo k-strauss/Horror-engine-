@@ -29,6 +29,8 @@ class PlayerControllerSystem(EngineSystem):
         self.last_target = None
         self._mouse_captured = False
         self._jump_requested = False
+        self.noise_reporter = None
+        self._noise_timer = 0.0
 
     def _find_player(self):
         for obj in self.scene_system.active_scene.iter_objects():
@@ -149,6 +151,10 @@ class PlayerControllerSystem(EngineSystem):
             vertical = self.controller.jump_speed
         self._jump_requested = False
         body.velocity = Vector3(direction.x * speed, vertical, direction.z * speed)
+        self._noise_timer -= delta_time
+        if self.noise_reporter is not None and direction.length_squared() > 0.01 and self._noise_timer <= 0.0:
+            self.noise_reporter(self.player.world_position, 0.85 if speed > self.controller.walk_speed else 0.45)
+            self._noise_timer = 0.35 if speed > self.controller.walk_speed else 0.65
         self.camera.position = self.player.world_position + Vector3(0.0, self.controller.eye_height, 0.0)
         hit = self.physics_system.raycast(
             self.camera.position, self.camera.forward, self.controller.interaction_distance,

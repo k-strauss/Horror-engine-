@@ -78,9 +78,9 @@ La sélection 3D utilise les boîtes englobantes des maillages. Les objets séle
 
 ## Sauvegarder et charger une scène
 
-Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v5 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV), composants de lumières, audio, physique et gameplay (joueur/interactions). Les anciennes scènes v1, v2, v3 et v4 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v6 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV), composants de lumières, audio, physique et gameplay (joueur/interactions, IA monstres, santé). Les anciennes scènes v1 à v5 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
 
-## Audio et ambiance
+## Étape 22 — IA des monstres et navigation\n\n- Ajouter un composant **IA de monstre** depuis l'Inspecteur, puis régler les vitesses, la portée de vue, le champ de vision, l'ouïe et la portée d'attaque.\n- Ajouter un composant **Points de vie** au joueur et aux ennemis. Les attaques diminuent la santé et respectent un délai de récupération.\n- États IA : patrouille, suspicion, recherche, poursuite et attaque. La perception visuelle utilise un champ de vision et un raycast pour vérifier les obstacles.\n- Les bruits peuvent être envoyés avec `MonsterAISystem.report_noise(position, loudness)` ; le contrôleur FPS signale automatiquement les déplacements à pied et en sprint.\n- `NavigationGrid` fournit une grille XZ et une recherche A* à quatre directions. Pour l'utiliser, créer une grille et la passer à `MonsterAISystem(..., navigation_grid=grille)`, puis marquer les cellules d'obstacles avec `set_blocked(x, z)`. Sans grille, le monstre se déplace directement vers sa cible.\n- Les paramètres IA et les points de vie sont sauvegardés dans les scènes JSON v6 ; les versions v1 à v5 restent lisibles.\n- Limites actuelles : navigation A* sur grille configurée manuellement (pas de génération automatique depuis les meshes), pas de navigation multi-étages ni d'escalier/pente, pas de comportement de groupe, pas d'animation ou d'attaque visuelle, pas de système de mort/respawn, dégâts abstraits via HealthComponent.\n\nDocumentation : [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md).\n\n## Audio et ambiance
 
 - **Sources audio** : sélectionner un objet, puis utiliser « Ajouter une source audio » dans l'Inspecteur. Indiquer un chemin de fichier audio (WAV, OGG ou MP3 selon les codecs SDL_mixer disponibles).
 - **Audio 3D** : la source suit la position monde de son objet ; le volume diminue avec la distance et le son est panoramiqué à gauche/droite par rapport à la caméra de l'éditeur.
@@ -155,7 +155,7 @@ GitHub Actions exécute automatiquement ces vérifications sur les push et pull 
 - [Étape 18 — Pipeline HDR, bloom et brouillard volumétrique](docs/ETAPE_18_PIPELINE_HDR_BLOOM_VOLUMETRIQUE.md)
 - [Étape 19 — Système audio et spatialisation 3D](docs/ETAPE_19_SYSTEME_AUDIO_3D.md)
 - [Étape 20 — Physique 3D](docs/ETAPE_20_PHYSIQUE_3D.md)
-- [Étape 21 — Joueur et interactions](docs/ETAPE_21_JOUEUR_INTERACTIONS.md)
+- [Étape 21 — Joueur et interactions](docs/ETAPE_21_JOUEUR_INTERACTIONS.md)\n- [Étape 22 — IA des monstres et navigation](docs/ETAPE_22_IA_MONSTRES_NAVIGATION.md)
 
 ## Structure actuelle
 
@@ -168,7 +168,7 @@ HORROR-ENGINE/
 │   ├── editor/
 │   ├── renderer/
 │   ├── physics/
-│   ├── gameplay/
+│   ├── gameplay/\n│   │   ├── ai_components.py\n│   │   ├── ai_system.py\n│   │   └── navigation.py
 │   ├── material.py
 │   ├── geometry/
 │   ├── math/

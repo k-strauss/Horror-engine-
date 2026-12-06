@@ -17,9 +17,10 @@ from .lights import DirectionalLightComponent, PointLightComponent
 from .audio import AudioSourceComponent
 from engine.physics import BoxColliderComponent, RigidBodyComponent
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
+from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 5
+_VERSION = 6
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -29,7 +30,7 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    Version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
     maillages, matériaux PBR et lumières. Les versions 1 à 4 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
@@ -139,6 +140,18 @@ class SceneSerializer:
                     "mouse_sensitivity": component.mouse_sensitivity,
                     "field_of_view": component.field_of_view,
                     "interaction_distance": component.interaction_distance,
+                })
+            elif isinstance(component, HealthComponent):
+                components.append({"type": "HealthComponent", "enabled": bool(component.enabled), "maximum": component.maximum, "current": component.current})
+            elif isinstance(component, MonsterAIComponent):
+                components.append({
+                    "type": "MonsterAIComponent", "enabled": bool(component.enabled),
+                    "walk_speed": component.walk_speed, "chase_speed": component.chase_speed,
+                    "sight_range": component.sight_range, "field_of_view": component.field_of_view,
+                    "hearing_range": component.hearing_range, "attack_range": component.attack_range,
+                    "attack_damage": component.attack_damage, "attack_cooldown": component.attack_cooldown,
+                    "search_duration": component.search_duration,
+                    "patrol_points": [cls._vector(point) for point in component.patrol_points],
                 })
             elif isinstance(component, InteractableComponent):
                 components.append({
@@ -355,6 +368,27 @@ class SceneSerializer:
                     field_of_view=cls._number(component_raw.get("field_of_view", 75.0), "champ de vision"),
                     interaction_distance=cls._number(component_raw.get("interaction_distance", 2.8), "distance interaction"),
                 )
+            elif component_type == "HealthComponent" and version >= 6:
+                component = HealthComponent(
+                    maximum=cls._number(component_raw.get("maximum", 100.0), "vie maximale"),
+                    current=cls._number(component_raw.get("current", 100.0), "vie"),
+                )
+            elif component_type == "MonsterAIComponent" and version >= 6:
+                patrol = component_raw.get("patrol_points", [])
+                if not isinstance(patrol, list):
+                    raise ValueError("Les points de patrouille doivent être une liste.")
+                component = MonsterAIComponent(
+                    walk_speed=cls._number(component_raw.get("walk_speed", 2.0), "vitesse patrouille"),
+                    chase_speed=cls._number(component_raw.get("chase_speed", 4.0), "vitesse poursuite"),
+                    sight_range=cls._number(component_raw.get("sight_range", 14.0), "portée vue"),
+                    field_of_view=cls._number(component_raw.get("field_of_view", 105.0), "champ vision"),
+                    hearing_range=cls._number(component_raw.get("hearing_range", 10.0), "portée auditive"),
+                    attack_range=cls._number(component_raw.get("attack_range", 1.6), "portée attaque"),
+                    attack_damage=cls._number(component_raw.get("attack_damage", 15.0), "dégâts"),
+                    attack_cooldown=cls._number(component_raw.get("attack_cooldown", 1.2), "délai attaque"),
+                    search_duration=cls._number(component_raw.get("search_duration", 5.0), "durée recherche"),
+                    patrol_points=[cls._read_vector(p, "point patrouille") for p in patrol],
+                )
             elif component_type == "InteractableComponent" and version >= 5:
                 opened = component_raw.get("is_open", False)
                 if not isinstance(opened, bool):
@@ -387,7 +421,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
