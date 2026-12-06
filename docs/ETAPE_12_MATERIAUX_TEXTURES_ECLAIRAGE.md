@@ -58,7 +58,7 @@ moon.add_component(DirectionalLightComponent(Vector3(0.2, -1.0, -0.1), (0.45, 0.
 - Le shader est un PBR direct simplifié : pas encore d'IBL, de cartes HDRI, de maps normal/roughness/metallic séparées, de light baking ni de gestion complète des couleurs sRGB.
 - Les lumières ponctuelles sont limitées aux huit premières lumières actives rencontrées dans la hiérarchie.
 - Une seule lumière directionnelle est utilisée (la première active).
-- Les ombres portées ne sont pas encore implémentées.
+- Les ombres directionnelles dynamiques sont ajoutées à l'étape 13 ; les lumières ponctuelles ne projettent pas encore d'ombres.
 - Les chemins de textures sont stockés tels quels ; les fichiers ne sont pas copiés dans un dossier d'assets. Un chemin relatif est résolu depuis le dossier courant au lancement.
 - Les textures nécessitent un contexte OpenGL actif et une image prise en charge par Pygame.
 - Le shader doit être compilé et observé sur un vrai GPU OpenGL 3.3 ; les tests CI ne valident pas la qualité du rendu matériel.
@@ -68,7 +68,7 @@ moon.add_component(DirectionalLightComponent(Vector3(0.2, -1.0, -0.1), (0.45, 0.
 - `engine/material.py` : données et validation des matériaux.
 - `engine/scene/lights.py` : composants de lumières.
 - `engine/geometry/mesh_component.py` : association maillage/matériau.
-- `engine/renderer/mesh_renderer.py` : shader PBR, buffers UV, textures et éclairage.
+- `engine/renderer/mesh_renderer.py` : shader PBR, buffers UV, textures, éclairage et intégration des ombres (étape 13).
 - `engine/editor/viewport.py` : collecte des lumières de la scène.
 - `engine/editor/ui.py` : contrôles des matériaux et lumières.
 - `engine/scene/serialization.py` : sauvegarde JSON version 2 et compatibilité v1.
