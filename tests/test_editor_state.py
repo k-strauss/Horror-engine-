@@ -65,6 +65,13 @@ class EditorStateTests(unittest.TestCase):
         self.state.set_shadows_enabled(True)
         self.assertTrue(self.state.shadows_enabled)
 
+    def test_point_shadow_setting_can_be_toggled(self):
+        self.assertTrue(self.state.point_shadows_enabled)
+        self.state.set_point_shadows_enabled(False)
+        self.assertFalse(self.state.point_shadows_enabled)
+        self.state.set_point_shadows_enabled(True)
+        self.assertTrue(self.state.point_shadows_enabled)
+
     def test_move_nudge_changes_only_selected_axis(self):
         self.state.select(self.obj)
         self.state.set_axis("X")
