@@ -37,6 +37,16 @@ class MonsterAITests(unittest.TestCase):
         self.system.report_noise(Vector3(4,0,0)); self.system.update(.1)
         self.assertIn(m.get_component(MonsterAIComponent).state,("suspicion","chase"))
         with self.assertRaises(ValueError): self.system.report_noise(Vector3.ZERO,2)
+    def test_sound_is_attenuated_by_occluding_wall(self):
+        monster = self.add_monster(hearing_range=20, hearing_occlusion=0.0)
+        self.add_player(Vector3(4, 0, 0))
+        wall = GameObject("Mur", Transform(position=Vector3(2, 0, 0)))
+        wall.add_component(BoxColliderComponent(Vector3(0.5, 3.0, 4.0)))
+        self.scene.add_object(wall)
+        self.system.report_noise(Vector3(4, 0, 0), loudness=1.0)
+        self.system.update(0.1)
+        self.assertEqual(monster.get_component(MonsterAIComponent).state, "patrol")
+
     def test_visual_detection_and_chase(self):
         m=self.add_monster(); self.add_player(Vector3(0,0,-3)); self.system.update(.1)
         self.assertEqual(m.get_component(MonsterAIComponent).state,"chase")
