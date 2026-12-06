@@ -1,3 +1,4 @@
+# CI for the Python editor/runtime and the optional C++20 navigation core.
 name: Tests HORROR ENGINE
 
 on:
