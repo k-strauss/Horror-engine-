@@ -21,6 +21,7 @@
 - Composant de scintillement déterministe pour les lumières ponctuelles.
 - Intensité de scintillement pilotée par la tension de scène et restauration de l'intensité de base à l'arrêt.
 - Brouillard renderer adaptatif : portée et couleur se contractent avec la tension, puis retrouvent leurs valeurs initiales à l'arrêt.
+- Mix audio adaptatif : musique progressivement atténuée et bus AMBIANCE renforcé selon la tension ; les volumes initiaux sont restaurés à l'arrêt.
 - Graine par lampe pour des variations reproductibles en tests et en relecture.
 
 ## Limites techniques explicites
@@ -28,7 +29,7 @@
 - L'importeur ne prétend pas importer toute la spécification glTF : animations, skins, morph targets, extensions, primitives non triangulées, textures embarquées par bufferView et plusieurs attributs UV ne sont pas encore pris en charge.
 - Le maillage importé est converti en géométrie CPU puis sérialisé dans le fichier de scène ; le GUID assure la traçabilité, mais le rechargement de géométrie à partir du GUID et le cache d'import restent à développer.
 - La texture baseColor est référencée si elle est externe ; le pipeline GPU actuel ne fournit pas encore toutes les maps normal/metallic/roughness/AO ni la convolution IBL complète.
-- Le directeur expose une tension utilisable par l'audio et l'UI, mais ne génère pas automatiquement de musique adaptative, de météo ou de volumétrie.
+- Le directeur module le volume de la musique et le bus AMBIANCE, mais ne compose pas de musique procédurale, de couches audio dynamiques ni de météo.
 - Le flicker et le brouillard adaptatif sont des effets de gameplay/éclairage ; ils ne remplacent pas un système de lumière volumétrique ni un éclairage global dynamique.
 - Les validations GPU/Windows et les mesures de performance sur scènes massives doivent être exécutées sur les machines cibles.
 
