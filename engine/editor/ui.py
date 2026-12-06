@@ -540,9 +540,17 @@ class EditorUISystem(EngineSystem):
                 obj.add_component(InventoryComponent())
         else:
             changed, slots = imgui.input_int("Emplacements", inventory.max_slots)
-            if changed: inventory.max_slots = max(1, min(256, slots))
+            if changed:
+                try:
+                    inventory.set_limits(max_slots=max(1, min(256, slots)))
+                except ValueError as exc:
+                    imgui.text_colored(str(exc), 1.0, 0.35, 0.25)
             changed, stack = imgui.input_int("Taille des piles", inventory.stack_limit)
-            if changed: inventory.stack_limit = max(1, min(999, stack))
+            if changed:
+                try:
+                    inventory.set_limits(stack_limit=max(1, min(999, stack)))
+                except ValueError as exc:
+                    imgui.text_colored(str(exc), 1.0, 0.35, 0.25)
             if inventory.items:
                 for item_id, quantity in sorted(inventory.items.items()):
                     imgui.bullet_text(f"{item_id} : {quantity}")
