@@ -37,6 +37,17 @@ class MonsterAITests(unittest.TestCase):
         self.system.report_noise(Vector3(4,0,0)); self.system.update(.1)
         self.assertIn(m.get_component(MonsterAIComponent).state,("suspicion","chase"))
         with self.assertRaises(ValueError): self.system.report_noise(Vector3.ZERO,2)
+    def test_persistent_noise_advances_from_suspicion_to_search(self):
+        monster = self.add_monster(hearing_range=20)
+        self.add_player(Vector3(4, 0, 0))
+        self.system.report_noise(Vector3(4, 0, 0), loudness=1.0)
+        self.system.update(0.1)
+        ai = monster.get_component(MonsterAIComponent)
+        self.assertEqual(ai.state, "suspicion")
+        for _ in range(8):
+            self.system.update(0.1)
+        self.assertEqual(ai.state, "search")
+
     def test_sound_is_attenuated_by_occluding_wall(self):
         monster = self.add_monster(hearing_range=20, hearing_occlusion=0.0)
         self.add_player(Vector3(4, 0, 0))
