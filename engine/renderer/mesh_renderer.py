@@ -22,6 +22,7 @@ from OpenGL.GL import (
     GL_TEXTURE_CUBE_MAP, GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
     GL_TEXTURE_CUBE_MAP_POSITIVE_Y, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
     GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE,
+    GL_RGB, GL_TEXTURE_MAX_LEVEL, GL_LINEAR_MIPMAP_LINEAR, glGenerateMipmap,
     GL_TEXTURE_MAG_FILTER, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_LINEAR, GL_REPEAT,
     GL_NEAREST, GL_CLAMP_TO_BORDER, GL_TEXTURE_BORDER_COLOR,
     GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
@@ -35,6 +36,7 @@ from OpenGL.GL import (
 from engine.geometry import MeshData
 from engine.material import Material
 from engine.math import Matrix4, Vector3
+from engine.renderer.environment import cubemap_faces_from_surface, procedural_cubemap_faces
 
 LOGGER = logging.getLogger("horror_engine.renderer")
 VERTEX_SHADER = """#version 330 core
@@ -76,6 +78,10 @@ uniform vec3 u_emissive;
 uniform float u_metallic;
 uniform float u_roughness;
 uniform float u_ambient_strength;
+uniform samplerCube u_environment_map;
+uniform int u_environment_enabled;
+uniform float u_environment_intensity;
+uniform float u_environment_max_lod;
 uniform vec3 u_light_direction;
 uniform vec3 u_light_color;
 uniform float u_light_intensity;
@@ -164,6 +170,17 @@ void main() {
     float metallic = clamp(u_metallic, 0.0, 1.0);
     float roughness = clamp(u_roughness, 0.04, 1.0);
     vec3 result = albedo * u_ambient_strength + u_emissive;
+    if (u_environment_enabled == 1) {
+        vec3 F0 = mix(vec3(0.04), albedo, metallic);
+        vec3 F = fresnel_schlick(max(dot(N, V), 0.0), F0);
+        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+        vec3 irradiance = pow(max(texture(u_environment_map, N).rgb, vec3(0.0)), vec3(2.2));
+        vec3 reflected_direction = reflect(-V, N);
+        vec3 prefiltered = pow(max(textureLod(
+            u_environment_map, reflected_direction, roughness * u_environment_max_lod
+        ).rgb, vec3(0.0)), vec3(2.2));
+        result += (kD * albedo * irradiance + F * prefiltered) * u_environment_intensity;
+    }
     vec3 directional_L = normalize(-u_light_direction);
     float shadow = u_shadows_enabled == 1 ? calculate_shadow(v_light_space_position, N, directional_L) : 0.0;
     result += evaluate_light(N, V, directional_L,
@@ -242,6 +259,12 @@ class MeshRenderer:
         self._point_shadow_texture = 0
         self._point_shadow_program = 0
         self._point_shadow_uniforms: dict[str, int] = {}
+        self.environment_texture = 0
+        self.environment_resolution = 64
+        self.environment_max_lod = 6.0
+        self.environment_path: str | None = None
+        self.environment_enabled = True
+        self.environment_intensity = 0.35
         self._grid_vao = self._grid_vbo = self._grid_vertex_count = 0
         self._gizmo_vao = self._gizmo_vbo = 0
         self.initialized = False
@@ -327,6 +350,7 @@ class MeshRenderer:
             "u_light_intensity", "u_point_count", "u_has_texture",
             "u_albedo_texture", "u_uv_tiling", "u_unlit", "u_shadow_map", "u_shadows_enabled",
             "u_point_shadow_map", "u_point_shadow_enabled", "u_point_shadow_position", "u_point_shadow_far_plane",
+            "u_environment_map", "u_environment_enabled", "u_environment_intensity", "u_environment_max_lod",
         )
         self._uniforms = {name: glGetUniformLocation(program, name) for name in uniform_names}
         for index in range(8):
@@ -362,6 +386,7 @@ class MeshRenderer:
             "u_light_position": glGetUniformLocation(point_program, "u_light_position"),
             "u_far_plane": glGetUniformLocation(point_program, "u_far_plane"),
         }
+        self._create_default_environment()
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
@@ -685,6 +710,53 @@ class MeshRenderer:
             glViewport(0, 0, width, height)
         return True
 
+    def _upload_environment_faces(self, faces: tuple[bytes, ...], resolution: int) -> int:
+        texture = glGenTextures(1)
+        targets = (
+            GL_TEXTURE_CUBE_MAP_POSITIVE_X, GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+            GL_TEXTURE_CUBE_MAP_POSITIVE_Y, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+            GL_TEXTURE_CUBE_MAP_POSITIVE_Z, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
+        )
+        try:
+            glBindTexture(GL_TEXTURE_CUBE_MAP, texture)
+            for target, pixels in zip(targets, faces):
+                glTexImage2D(target, 0, GL_RGB, resolution, resolution, 0,
+                             GL_RGB, GL_UNSIGNED_BYTE, pixels)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE)
+            glGenerateMipmap(GL_TEXTURE_CUBE_MAP)
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 6)
+        except Exception:
+            glDeleteTextures(1, [texture])
+            raise
+        finally:
+            glBindTexture(GL_TEXTURE_CUBE_MAP, 0)
+        return texture
+
+    def _create_default_environment(self) -> None:
+        faces = procedural_cubemap_faces(self.environment_resolution)
+        self.environment_texture = self._upload_environment_faces(faces, self.environment_resolution)
+        self.environment_max_lod = math.log2(self.environment_resolution)
+
+    def load_environment_map(self, image_path: str) -> None:
+        """Charge un panorama équirectangulaire PNG/JPG et remplace l'environnement."""
+        path = Path(image_path).expanduser().resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"Panorama d'environnement introuvable : {path}")
+        surface = pygame.image.load(str(path)).convert()
+        faces = cubemap_faces_from_surface(surface, self.environment_resolution)
+        texture = self._upload_environment_faces(faces, self.environment_resolution)
+        previous = self.environment_texture
+        self.environment_texture = texture
+        self.environment_path = str(path)
+        self.environment_max_lod = math.log2(self.environment_resolution)
+        if previous:
+            glDeleteTextures(1, [previous])
+        LOGGER.info("Environnement IBL chargé : %s", path)
+
     def _load_texture(self, texture_path: str) -> int:
         path = Path(texture_path).expanduser().resolve()
         key = str(path)
@@ -770,6 +842,16 @@ class MeshRenderer:
         glUniform1f(self._uniforms["u_metallic"], surface.metallic)
         glUniform1f(self._uniforms["u_roughness"], surface.roughness)
         glUniform1f(self._uniforms["u_ambient_strength"], ambient_strength)
+        glUniform1i(self._uniforms["u_environment_map"], 3)
+        glUniform1i(
+            self._uniforms["u_environment_enabled"],
+            1 if self.environment_enabled and self.environment_texture else 0,
+        )
+        glUniform1f(self._uniforms["u_environment_intensity"], self.environment_intensity)
+        glUniform1f(self._uniforms["u_environment_max_lod"], self.environment_max_lod)
+        glActiveTexture(GL_TEXTURE0 + 3)
+        glBindTexture(GL_TEXTURE_CUBE_MAP, self.environment_texture)
+        glActiveTexture(GL_TEXTURE0)
         if directional_light is None:
             direction, light_color, intensity = Vector3(-0.45, -0.85, -0.35), (1.0, 0.96, 0.88), 2.0
         else:
@@ -805,6 +887,8 @@ class MeshRenderer:
         glBindVertexArray(0)
         glActiveTexture(GL_TEXTURE0 + 1)
         glBindTexture(GL_TEXTURE_2D, 0)
+        glActiveTexture(GL_TEXTURE0 + 3)
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0)
         glActiveTexture(GL_TEXTURE0)
 
     def draw_outline(self, mesh: MeshData, model: Matrix4, view: Matrix4, projection: Matrix4,
@@ -841,6 +925,9 @@ class MeshRenderer:
             glDeleteBuffers(2, [gpu.vertex_buffer, gpu.index_buffer])
             glDeleteVertexArrays(1, [gpu.vao])
         self._meshes.clear()
+        if self.environment_texture:
+            glDeleteTextures(1, [self.environment_texture])
+            self.environment_texture = 0
         if self._textures:
             glDeleteTextures(len(self._textures), list(self._textures.values()))
         self._textures.clear()
