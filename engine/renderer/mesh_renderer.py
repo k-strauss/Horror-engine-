@@ -407,6 +407,7 @@ class MeshRenderer:
         surface = material or Material(base_color=color)
         if not isinstance(surface, Material):
             raise TypeError("draw attend un Material ou None.")
+        surface.__post_init__()
         if not 0.0 <= ambient_strength <= 10.0:
             raise ValueError("L'éclairage ambiant doit être compris entre 0 et 10.")
         gpu_mesh = self._get_mesh(mesh)
