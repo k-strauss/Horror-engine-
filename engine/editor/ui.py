@@ -5,6 +5,7 @@ from pathlib import Path
 import imgui
 import pygame
 from engine.audio import AudioSystem
+from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
@@ -22,12 +23,13 @@ class EditorUISystem(EngineSystem):
     name = "editor_ui"
     priority = 300
 
-    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None) -> None:
+    def __init__(self, scene_system: SceneSystem, state: EditorState, audio_system: AudioSystem | None = None, physics_system: PhysicsSystem | None = None) -> None:
         if not isinstance(scene_system, SceneSystem) or not isinstance(state, EditorState):
             raise TypeError("EditorUISystem attend un SceneSystem et un EditorState.")
         self.scene_system = scene_system
         self.state = state
         self.audio_system = audio_system
+        self.physics_system = physics_system
         self._music_path = ""
         self.backend: PygameRenderer | None = None
         self._initialized = False
@@ -313,6 +315,75 @@ class EditorUISystem(EngineSystem):
                 audio_source.echo_delay_ms = int(delay)
             if imgui.button("Retirer la source audio"):
                 obj.remove_component(AudioSourceComponent)
+        collider = obj.get_component(BoxColliderComponent)
+        imgui.separator()
+        imgui.text("COLLISION")
+        if collider is None:
+            if imgui.button("Ajouter un collider boîte"):
+                obj.add_component(BoxColliderComponent())
+        else:
+            changed, enabled = imgui.checkbox("Collider actif", collider.enabled)
+            if changed:
+                collider.enabled = enabled
+            changed, size = imgui.input_float3("Taille collider", *collider.size.to_tuple())
+            if changed:
+                try:
+                    collider.size = Vector3(*size)
+                except (TypeError, ValueError):
+                    pass
+            changed, offset = imgui.input_float3("Décalage collider", *collider.offset.to_tuple())
+            if changed:
+                try:
+                    collider.offset = Vector3(*offset)
+                except (TypeError, ValueError):
+                    pass
+            changed, trigger = imgui.checkbox("Déclencheur (sans poussée)", collider.is_trigger)
+            if changed:
+                collider.is_trigger = trigger
+            if imgui.button("Retirer le collider"):
+                obj.remove_component(BoxColliderComponent)
+
+        rigidbody = obj.get_component(RigidBodyComponent)
+        imgui.separator()
+        imgui.text("CORPS RIGIDE")
+        if rigidbody is None:
+            if imgui.button("Ajouter un corps rigide"):
+                obj.add_component(RigidBodyComponent())
+                if obj.get_component(BoxColliderComponent) is None:
+                    obj.add_component(BoxColliderComponent())
+        else:
+            changed, enabled = imgui.checkbox("Corps rigide actif", rigidbody.enabled)
+            if changed:
+                rigidbody.enabled = enabled
+            changed, mass = imgui.input_float("Masse (kg)", rigidbody.mass)
+            if changed:
+                try:
+                    rigidbody.mass = mass
+                except ValueError:
+                    pass
+            changed, gravity = imgui.checkbox("Utiliser la gravité", rigidbody.use_gravity)
+            if changed:
+                rigidbody.use_gravity = gravity
+            changed, kinematic = imgui.checkbox("Cinématique (piloté)", rigidbody.is_kinematic)
+            if changed:
+                rigidbody.is_kinematic = kinematic
+            changed, restitution = imgui.slider_float("Rebond", rigidbody.restitution, 0.0, 1.0)
+            if changed:
+                rigidbody.restitution = restitution
+            changed, friction = imgui.slider_float("Frottement", rigidbody.friction, 0.0, 1.0)
+            if changed:
+                rigidbody.friction = friction
+            changed, damping = imgui.slider_float("Amortissement", rigidbody.linear_damping, 0.0, 5.0)
+            if changed:
+                rigidbody.linear_damping = damping
+            changed, velocity = imgui.input_float3("Vitesse linéaire", *rigidbody.velocity.to_tuple())
+            if changed:
+                try:
+                    rigidbody.velocity = Vector3(*velocity)
+                except (TypeError, ValueError):
+                    pass
+            if imgui.button("Retirer le corps rigide"):
+                obj.remove_component(RigidBodyComponent)
         imgui.separator()
         imgui.text("COMPOSANTS")
         if not obj.components:
@@ -450,6 +521,23 @@ class EditorUISystem(EngineSystem):
         )
         if changed:
             self.state.set_volumetric_fog_density(fog_density)
+        imgui.separator()
+        imgui.text("PHYSIQUE 3D")
+        if self.physics_system is None:
+            imgui.text_disabled("Système physique non connecté")
+        else:
+            changed, physics_enabled = imgui.checkbox("Simulation physique active", self.physics_system.enabled)
+            if changed:
+                self.physics_system.set_enabled(physics_enabled)
+            changed, gravity = imgui.input_float3("Gravité XYZ", *self.physics_system.gravity.to_tuple())
+            if changed:
+                try:
+                    self.physics_system.set_gravity(Vector3(*gravity))
+                except (TypeError, ValueError):
+                    pass
+            imgui.text(f"Contacts détectés : {self.physics_system.last_step_contacts}")
+            imgui.text(f"Pas fixe : {self.physics_system.fixed_timestep * 1000.0:.2f} ms")
+            imgui.text_disabled("Collisions AABB | Déclencheurs | Raycasts")
         imgui.separator()
         imgui.text("MIXAGE AUDIO")
         if self.audio_system is None or not self.audio_system.available:
