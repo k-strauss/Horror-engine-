@@ -84,6 +84,22 @@ class EditorStateTests(unittest.TestCase):
         self.state.request_environment_reload()
         self.assertTrue(self.state.environment_reload_requested)
 
+    def test_atmosphere_settings_are_validated(self):
+        self.assertTrue(self.state.skybox_enabled)
+        self.state.set_skybox_enabled(False)
+        self.assertFalse(self.state.skybox_enabled)
+        self.assertTrue(self.state.fog_enabled)
+        self.state.set_fog_enabled(False)
+        self.assertFalse(self.state.fog_enabled)
+        self.state.set_fog_color((0.1, 0.2, 0.3))
+        self.assertEqual(self.state.fog_color, (0.1, 0.2, 0.3))
+        with self.assertRaises(ValueError):
+            self.state.set_fog_color((1.1, 0.0, 0.0))
+        self.state.set_fog_range(12.0, 80.0)
+        self.assertEqual((self.state.fog_start, self.state.fog_end), (12.0, 80.0))
+        with self.assertRaises(ValueError):
+            self.state.set_fog_range(80.0, 12.0)
+
     def test_move_nudge_changes_only_selected_axis(self):
         self.state.select(self.obj)
         self.state.set_axis("X")
