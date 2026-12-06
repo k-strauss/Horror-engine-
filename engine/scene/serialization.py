@@ -368,8 +368,7 @@ class SceneSerializer:
                     action=component_raw.get("action", "toggle_door"),
                     open_angle_degrees=cls._number(component_raw.get("open_angle_degrees", 90.0), "angle porte"),
                 )
-                if opened:
-                    component.interact()
+                component.is_open = opened
             else:
                 raise ValueError(f"Type de composant non pris en charge : {component_type!r}")
             component.enabled = enabled
