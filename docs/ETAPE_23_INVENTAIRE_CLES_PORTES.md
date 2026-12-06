@@ -4,7 +4,7 @@
 - Inventaire à emplacements et piles, avec ajout partiel, retrait atomique, comptage et possession.
 - Identifiants d'objets validés (1–64 caractères alphanumériques, point, tiret, souligné).
 - Quantités entières bornées ; limites de piles et emplacements.
-- API de modification des limites qui refuse de rendre l'inventaire existant incohérent.
+- API de modification des limites et propriétés protégées : même une affectation directe ne peut pas rendre l'inventaire existant incohérent.
 - Objets ramassables ciblés par raycast au centre de la caméra et action E.
 - Quantité partielle restante dans le monde lorsque l'inventaire ne peut pas tout contenir.
 - Portes verrouillées par identifiant de clé ; consommation facultative, une seule fois.
