@@ -26,10 +26,9 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 1 conserve les identifiants, les transformations locales, les
-    hiérarchies, l'état actif et les MeshComponent (positions, normales, UV,
-    indices et état enabled). Les composants inconnus sont refusés explicitement
-    afin de ne jamais prétendre avoir sauvegardé des données perdues.
+    Version 2 conserve les identifiants, transformations, hiérarchies, maillages,
+    matériaux PBR et lumières. La lecture de la version 1 reste prise en charge.
+    Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
 
     @staticmethod
