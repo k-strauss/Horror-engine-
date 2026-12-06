@@ -39,6 +39,7 @@ from engine.geometry import MeshData
 from engine.material import Material
 from engine.math import Matrix4, Vector3
 from engine.renderer.environment import cubemap_faces_from_surface, procedural_cubemap_faces
+from engine.renderer.postprocess import PostProcessPipeline
 
 LOGGER = logging.getLogger("horror_engine.renderer")
 VERTEX_SHADER = """#version 330 core
@@ -363,6 +364,7 @@ class MeshRenderer:
         self._particle_uniforms: dict[str, int] = {}
         self._post_program = self._post_vao = self._post_vbo = 0
         self._post_uniforms: dict[str, int] = {}
+        self.postprocess_pipeline = PostProcessPipeline()
         self.skybox_enabled = True
         self.fog_enabled = True
         self.fog_color = (0.035, 0.045, 0.065)
@@ -493,6 +495,7 @@ class MeshRenderer:
         self._create_default_environment()
         self._create_skybox()
         self._create_visual_effects()
+        self.postprocess_pipeline.initialize()
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
@@ -993,6 +996,23 @@ class MeshRenderer:
             for shader in shaders:
                 glDeleteShader(shader)
 
+    def begin_scene_capture(self, width: int, height: int) -> None:
+        """Redirige le rendu de la scène vers le framebuffer HDR."""
+        if not self.initialized:
+            raise RuntimeError("Le renderer doit être initialisé avant la capture HDR.")
+        self.postprocess_pipeline.begin_scene(width, height)
+
+    def composite_scene(self, width: int, height: int, elapsed_time: float,
+                        inverse_view_projection: Matrix4, camera_position,
+                        light_direction, fog_color, fog_density: float,
+                        bloom_intensity: float, volumetric_enabled: bool) -> None:
+        """Compose la scène HDR, le bloom et le brouillard volumétrique."""
+        self.postprocess_pipeline.apply(
+            width, height, elapsed_time, inverse_view_projection,
+            camera_position, light_direction, fog_color, fog_density,
+            bloom_intensity, volumetric_enabled,
+        )
+
     def render_particles(self, particles, view: Matrix4, projection: Matrix4) -> int:
         """Dessine les particules transparentes en conservant le test de profondeur."""
         if not self.initialized or not self._particle_program or not particles:
@@ -1266,6 +1286,7 @@ class MeshRenderer:
         self._particle_program = self._post_program = 0
         self._particle_uniforms.clear()
         self._post_uniforms.clear()
+        self.postprocess_pipeline.shutdown()
         if self._textures:
             glDeleteTextures(len(self._textures), list(self._textures.values()))
         self._textures.clear()
