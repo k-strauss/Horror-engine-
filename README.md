@@ -47,7 +47,7 @@ Le moteur ouvre une scène de démonstration et ses panneaux : Hiérarchie à ga
 
 - **Sélection** : clic sur un objet dans la vue 3D ou dans le panneau Hiérarchie ; Ctrl + clic ajoute/retire des objets ; clic dans le vide désélectionne tout.
 - **Caméra** : bouton central + souris pour orbiter ; molette pour zoomer.
-- **Panneau Hiérarchie** : créer les neuf catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière, caméra, monstre), supprimer la sélection, sauvegarder ou charger une scène JSON.
+- **Panneau Hiérarchie** : créer les dix catégories d'objets (cube, sphère, cylindre, sol, mur, porte, lumière ponctuelle, lumière directionnelle, caméra, monstre), supprimer la sélection, sauvegarder ou charger une scène JSON.
 - **Inspecteur** : renommer, activer/désactiver, modifier position, quaternion de rotation, échelle, matériau PBR et paramètres des lumières.
 - **Outils** : choisir Déplacer, Tourner ou Échelle ; choisir X, Y, Z ou XYZ. Les poignées changent selon le mode : flèches, anneaux ou poignées d'échelle.
 - **Repère** : Local oriente les axes selon l'objet et sa hiérarchie ; Monde utilise les axes globaux. Le gizmo d'échelle reste en repère local pour éviter de promettre une échelle monde non uniforme incorrecte.
@@ -59,7 +59,7 @@ La sélection 3D utilise les boîtes englobantes des maillages. Les objets séle
 
 ## Sauvegarder et charger une scène
 
-Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde conserve les GameObjects, leurs identifiants, les transformations, la hiérarchie et les MeshComponent (géométrie, normales et UV). Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
+Dans le panneau Hiérarchie, saisir un chemin tel que `projects/ma_scene.json`, puis utiliser **Sauvegarder** ou **Charger**. La sauvegarde JSON v2 conserve les GameObjects, leurs identifiants, transformations, hiérarchie, maillages, matériaux (couleur, métallique, rugosité, émission, texture et tiling UV) et composants de lumières. Les anciennes scènes v1 restent lisibles. Les composants non pris en charge sont signalés au lieu d'être perdus silencieusement. Voir [Étape 8 — Sauvegarde et chargement](docs/ETAPE_08_SAUVEGARDE_SCENES.md).
 
 API Python :
 
