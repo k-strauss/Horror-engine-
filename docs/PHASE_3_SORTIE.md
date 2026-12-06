@@ -5,7 +5,7 @@
 ### Packaging de projet reproductible
 - Commande `python tools/package_project.py <projet> --profile release`.
 - Validation du manifeste et chargement réel de la scène par défaut avant packaging.
-- Inclusion des dossiers Assets et Scenes, ainsi que du manifeste projet.
+- Inclusion des dossiers Assets et Scenes, du manifeste projet et de l'index GUID `.horror_assets.json` pour préserver les références d'assets.
 - Manifeste de build avec liste des fichiers, tailles et empreintes SHA-256.
 - ZIP déterministe : ordre stable, horodatage fixe et compression reproductible à contenu identique.
 - Écriture atomique de l'archive pour éviter de laisser un build partiel.
