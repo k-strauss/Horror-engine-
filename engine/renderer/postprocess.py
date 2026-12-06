@@ -286,6 +286,7 @@ class PostProcessPipeline:
         glViewport(0, 0, width, height)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         glDisable(GL_DEPTH_TEST)
+        glDisable(GL_BLEND)
         glDepthMask(False)
         glUseProgram(self.composite_program)
         for unit, name, texture in ((0, "u_scene", self.scene_color),
