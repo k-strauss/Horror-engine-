@@ -13,6 +13,12 @@
 - Import depuis l'éditeur dans le dossier Assets/Models.
 - GUID d'asset persisté sur chaque MeshComponent et dans les scènes ; les anciennes scènes sans GUID restent lisibles.
 
+### IA de monstres — correctif de progression de perception
+
+- Un bruit persistant ne réinitialise plus le chronomètre de suspicion à chaque frame.
+- Une investigation sonore passe désormais de suspicion à recherche au lieu de rester bloquée en suspicion tant que le bruit est encore audible.
+- Test de régression couvrant ce scénario temporel.
+
 ### Directeur d'horreur runtime
 
 - Mesure de menace normalisée depuis la proximité du joueur et l'état de l'IA.
@@ -40,7 +46,7 @@
 3. PBR multi-textures, normal mapping, IBL préfiltrée, ombres cascades et render graph.
 4. GI temps réel, SSR, volumétrie temporelle, brouillard local et post-traitement HDR complet.
 5. Audio occlusif, zones acoustiques, réverbération et spatialisation binaurale.
-6. Behavior Trees/Utility AI, perception par visibilité, audition atténuée par obstacles, planification et navigation polygonale.
+6. Behavior Trees/Utility AI, mémoire sensorielle persistante, coordination, perception visuelle plus robuste, planification et navigation polygonale.
 7. Animation squelettique, IK, ragdoll, LOD et streaming de grandes scènes.
 8. Tests visuels comparatifs et benchmarks sur GPU et CPU réels.
 
