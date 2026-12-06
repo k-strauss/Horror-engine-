@@ -3,6 +3,10 @@ import unittest
 
 from engine.material import Material
 from engine.math import Vector3
+from engine.geometry import create_cube
+from engine.renderer import MeshRenderer
+from engine.scene import GameObject, Scene, SceneSystem
+from engine.editor.viewport import ViewportSystem
 from engine.scene import DirectionalLightComponent, PointLightComponent
 
 
@@ -26,6 +30,28 @@ class MaterialTests(unittest.TestCase):
 
 
 class LightComponentTests(unittest.TestCase):
+    def test_vertex_buffer_contains_position_normal_and_uv(self):
+        mesh = create_cube()
+        packed = MeshRenderer._vertex_data(mesh)
+        self.assertEqual(len(packed), mesh.vertex_count * 8)
+        self.assertAlmostEqual(packed[6], mesh.uvs[0][0])
+        self.assertAlmostEqual(packed[7], mesh.uvs[0][1])
+
+    def test_viewport_collects_scene_lights_and_limits_point_lights(self):
+        scene = Scene("Test lumière")
+        directional = GameObject("Directionnelle")
+        directional.add_component(DirectionalLightComponent(Vector3(0, -1, 0), intensity=1.5))
+        scene.add_object(directional)
+        for index in range(10):
+            point = GameObject(f"Point {index}")
+            point.add_component(PointLightComponent(intensity=2.0, range=6.0))
+            scene.add_object(point)
+        viewport = ViewportSystem(SceneSystem(scene))
+        sun, points = viewport._collect_lighting()
+        self.assertEqual(sun[2], 1.5)
+        self.assertEqual(len(points), 8)
+        self.assertEqual(points[0][2:], (2.0, 6.0))
+
     def test_point_light_values(self):
         light = PointLightComponent((0.2, 0.4, 1.0), 25.0, 12.0)
         self.assertEqual(light.color, (0.2, 0.4, 1.0))
