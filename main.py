@@ -6,7 +6,7 @@ from engine.core.engine import configure_logging
 from engine.editor import EditorState, EditorUISystem, ViewportSystem
 from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_sphere
 from engine.math import Transform, Vector3
-from engine.scene import GameObject, Scene, SceneSystem
+from engine.scene import DirectionalLightComponent, GameObject, Scene, SceneSystem
 
 def create_demo_scene() -> Scene:
     """Construit une scène de démonstration pour le viewport."""
@@ -20,6 +20,9 @@ def create_demo_scene() -> Scene:
     sphere = GameObject("Sphère", Transform(position=Vector3(2.2, 0, 0)))
     sphere.add_component(MeshComponent(create_uv_sphere(0.75, 24, 16)))
     scene.add_object(sphere)
+    sun = GameObject("Lumière directionnelle")
+    sun.add_component(DirectionalLightComponent())
+    scene.add_object(sun)
     return scene
 
 def main() -> int:
