@@ -6,6 +6,7 @@ from engine.audio import AudioSystem
 from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
 from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
+from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 from engine.gameplay.ai_system import MonsterAISystem
 from engine.gameplay.system import PlayerControllerSystem
 from engine.core.engine import configure_logging
@@ -25,10 +26,15 @@ def create_demo_scene() -> Scene:
     sphere=GameObject("Sphère",Transform(position=Vector3(2.2,0,0))); sphere.add_component(MeshComponent(create_uv_sphere(.75,24,16))); scene.add_object(sphere)
     player=GameObject("Joueur FPS",Transform(position=Vector3(0,.2,5)))
     player.add_component(BoxColliderComponent(Vector3(.6,1.8,.6))); player.add_component(RigidBodyComponent(mass=70,restitution=0,friction=.85,linear_damping=0))
-    player.add_component(PlayerControllerComponent()); player.add_component(HealthComponent(100)); scene.add_object(player)
+    player.add_component(PlayerControllerComponent()); player.add_component(HealthComponent(100)); player.add_component(InventoryComponent(12, 99)); scene.add_object(player)
     door=GameObject("Porte interactive",Transform(position=Vector3(0,.2,0)))
     door.add_component(MeshComponent(create_cube(1))); door.transform.scale=Vector3(1,2,.16)
-    door.add_component(BoxColliderComponent(Vector3.ONE)); door.add_component(InteractableComponent("Ouvrir la porte",2.8,"toggle_door")); scene.add_object(door)
+    door.add_component(BoxColliderComponent(Vector3.ONE)); door.add_component(InteractableComponent("Ouvrir la porte",2.8,"toggle_door")); door.add_component(LockedDoorComponent("cle_laboratoire")); scene.add_object(door)
+    key=GameObject("Clé du laboratoire",Transform(position=Vector3(1.0,0.0,3.2)))
+    key.add_component(MeshComponent(create_cube(.3),Material(base_color=(.95,.72,.12),metallic=.8,roughness=.25)))
+    key.add_component(BoxColliderComponent(Vector3(.4,.4,.4),is_trigger=True))
+    key.add_component(ItemPickupComponent("cle_laboratoire","Clé du laboratoire"))
+    scene.add_object(key)
     monster=GameObject("Monstre IA",Transform(position=Vector3(4,0,-2)))
     monster.add_component(MeshComponent(create_uv_sphere(.65,20,14),Material(base_color=(.32,.055,.045),roughness=.9)))
     monster.add_component(BoxColliderComponent(Vector3(.8,1.6,.8)))
