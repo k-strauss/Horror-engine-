@@ -431,6 +431,18 @@ class EditorUISystem(EngineSystem):
                     player_component.set_view(player_component.eye_height, player_component.mouse_sensitivity, fov)
                 except ValueError:
                     pass
+            changed, sensitivity = imgui.input_float("Sensibilité souris", player_component.mouse_sensitivity)
+            if changed:
+                try:
+                    player_component.set_view(player_component.eye_height, sensitivity, player_component.field_of_view)
+                except ValueError:
+                    pass
+            changed, reach = imgui.input_float("Portée interaction joueur", player_component.interaction_distance)
+            if changed:
+                try:
+                    player_component.set_interaction_distance(reach)
+                except ValueError:
+                    pass
             if imgui.button("Retirer le contrôleur joueur"):
                 obj.remove_component(PlayerControllerComponent)
 
