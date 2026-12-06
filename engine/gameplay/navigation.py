@@ -92,13 +92,13 @@ class NavigationGrid:
             diagonal_steps = min(dx, dz)
             return diagonal_steps * diagonal_cost + max(dx, dz) - diagonal_steps
 
-        queue = [(heuristic(src), 0.0, src)]
+        queue = [(heuristic(src), 0.0, src[1], src[0], src)]
         came_from, costs = {}, {src: 0.0}
         offsets = ((1, 0), (-1, 0), (0, 1), (0, -1))
         if allow_diagonal:
             offsets += ((1, 1), (1, -1), (-1, 1), (-1, -1))
         while queue:
-            _, cost, current = heapq.heappop(queue)
+            _, cost, _, _, current = heapq.heappop(queue)
             if cost != costs.get(current):
                 continue
             if current == dst:
@@ -121,5 +121,6 @@ class NavigationGrid:
                 if new_cost < costs.get(neighbor, math.inf):
                     costs[neighbor] = new_cost
                     came_from[neighbor] = current
-                    heapq.heappush(queue, (new_cost + heuristic(neighbor), new_cost, neighbor))
+                    heapq.heappush(queue, (new_cost + heuristic(neighbor), new_cost,
+                                           neighbor[1], neighbor[0], neighbor))
         return []
