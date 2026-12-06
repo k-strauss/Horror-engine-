@@ -160,10 +160,11 @@ class PlayerControllerSystem(EngineSystem):
         self.last_prompt = component.prompt if self.last_target is not None else ""
 
 
-def math_yaw_from_rotation(rotation) -> float:
-    forward = rotation.rotate_vector(Vector3.FORWARD)
-    return math.atan2(forward.x, -forward.z)
-
     def shutdown(self) -> None:
         if self.play_mode:
             self.set_play_mode(False)
+
+
+def math_yaw_from_rotation(rotation) -> float:
+    forward = rotation.rotate_vector(Vector3.FORWARD)
+    return math.atan2(forward.x, -forward.z)
