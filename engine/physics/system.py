@@ -66,6 +66,8 @@ class PhysicsSystem(EngineSystem):
         self._accumulator = 0.0
         self._contacts: set[tuple[str, str]] = set()
         self.last_step_contacts = 0
+        self.last_broadphase_candidates = 0
+        self.last_narrowphase_tests = 0
         self.dropped_time = 0.0
 
     @staticmethod
@@ -169,66 +171,77 @@ class PhysicsSystem(EngineSystem):
             self._set_world_position(body.obj, body.obj.world_position + rb.velocity * dt)
 
         bodies = self._bodies()
+        # Sweep-and-prune sur l'axe X : on ne soumet au narrow phase que les
+        # paires dont les intervalles X se recouvrent. Le tri stable par ID rend
+        # l'ordre des contacts reproductible entre exécutions.
+        ordered = sorted(bodies, key=lambda body: (body.minimum.x, body.obj.id))
+        candidates: list[tuple[_Body, _Body]] = []
+        for index, first in enumerate(ordered):
+            for second in ordered[index + 1:]:
+                if second.minimum.x >= first.maximum.x:
+                    break
+                if self._inverse_mass(first) + self._inverse_mass(second) <= 0.0:
+                    continue
+                candidates.append((first, second))
+        self.last_broadphase_candidates = len(candidates)
+
         contacts: set[tuple[str, str]] = set()
         contact_count = 0
-        for index, first in enumerate(bodies):
-            for second in bodies[index + 1:]:
-                inv_a, inv_b = self._inverse_mass(first), self._inverse_mass(second)
-                if inv_a + inv_b <= 0.0:
-                    continue
-                overlap = (
-                    min(first.maximum.x, second.maximum.x) - max(first.minimum.x, second.minimum.x),
-                    min(first.maximum.y, second.maximum.y) - max(first.minimum.y, second.minimum.y),
-                    min(first.maximum.z, second.maximum.z) - max(first.minimum.z, second.minimum.z),
-                )
-                if min(overlap) <= 0.0:
-                    continue
-                contact_count += 1
-                pair = tuple(sorted((first.obj.id, second.obj.id)))
-                contacts.add(pair)
-                if first.collider.is_trigger or second.collider.is_trigger:
-                    continue
-                axis = min(range(3), key=lambda i: overlap[i])
-                axes = (Vector3.RIGHT, Vector3.UP, Vector3(0.0, 0.0, 1.0))
-                normal = axes[axis]
-                delta = (second.center - first.center).to_tuple()[axis]
-                if delta < 0.0:
-                    normal = -normal
-                penetration = overlap[axis]
-                total_inverse = inv_a + inv_b
-                correction = normal * (penetration / total_inverse * 0.8)
-                if inv_a > 0.0:
-                    self._set_world_position(first.obj, first.obj.world_position - correction * inv_a)
-                if inv_b > 0.0:
-                    self._set_world_position(second.obj, second.obj.world_position + correction * inv_b)
-                velocity_a = first.rigidbody.velocity if first.rigidbody else Vector3.ZERO
-                velocity_b = second.rigidbody.velocity if second.rigidbody else Vector3.ZERO
-                relative = (velocity_b - velocity_a).dot(normal)
-                if relative < 0.0:
-                    restitution_a = first.rigidbody.restitution if first.rigidbody else 0.0
-                    restitution_b = second.rigidbody.restitution if second.rigidbody else 0.0
-                    restitution = min(restitution_a, restitution_b)
-                    impulse = -(1.0 + restitution) * relative / total_inverse
-                    impulse_vector = normal * impulse
+        for first, second in candidates:
+            overlap = (
+                min(first.maximum.x, second.maximum.x) - max(first.minimum.x, second.minimum.x),
+                min(first.maximum.y, second.maximum.y) - max(first.minimum.y, second.minimum.y),
+                min(first.maximum.z, second.maximum.z) - max(first.minimum.z, second.minimum.z),
+            )
+            self.last_narrowphase_tests += 1
+            if min(overlap) <= 0.0:
+                continue
+            contact_count += 1
+            contacts.add(tuple(sorted((first.obj.id, second.obj.id))))
+            if first.collider.is_trigger or second.collider.is_trigger:
+                continue
+            axis = min(range(3), key=lambda i: overlap[i])
+            axes = (Vector3.RIGHT, Vector3.UP, Vector3(0.0, 0.0, 1.0))
+            normal = axes[axis]
+            delta = (second.center - first.center).to_tuple()[axis]
+            if delta < 0.0:
+                normal = -normal
+            penetration = overlap[axis]
+            inv_a, inv_b = self._inverse_mass(first), self._inverse_mass(second)
+            total_inverse = inv_a + inv_b
+            correction = normal * (penetration / total_inverse * 0.8)
+            if inv_a > 0.0:
+                self._set_world_position(first.obj, first.obj.world_position - correction * inv_a)
+            if inv_b > 0.0:
+                self._set_world_position(second.obj, second.obj.world_position + correction * inv_b)
+            velocity_a = first.rigidbody.velocity if first.rigidbody else Vector3.ZERO
+            velocity_b = second.rigidbody.velocity if second.rigidbody else Vector3.ZERO
+            relative = (velocity_b - velocity_a).dot(normal)
+            if relative < 0.0:
+                restitution_a = first.rigidbody.restitution if first.rigidbody else 0.0
+                restitution_b = second.rigidbody.restitution if second.rigidbody else 0.0
+                restitution = min(restitution_a, restitution_b)
+                impulse = -(1.0 + restitution) * relative / total_inverse
+                impulse_vector = normal * impulse
+                if first.rigidbody and inv_a:
+                    first.rigidbody.velocity = velocity_a - impulse_vector * inv_a
+                if second.rigidbody and inv_b:
+                    second.rigidbody.velocity = velocity_b + impulse_vector * inv_b
+                # Frottement tangent simplifié, sans modèle angulaire.
+                va = first.rigidbody.velocity if first.rigidbody else Vector3.ZERO
+                vb = second.rigidbody.velocity if second.rigidbody else Vector3.ZERO
+                tangent_velocity = (vb - va) - normal * (vb - va).dot(normal)
+                tangent = tangent_velocity.normalized()
+                if tangent.length_squared() > 0.0:
+                    friction_a = first.rigidbody.friction if first.rigidbody else 0.6
+                    friction_b = second.rigidbody.friction if second.rigidbody else 0.6
+                    friction = math.sqrt(friction_a * friction_b)
+                    friction_impulse = min(tangent_velocity.length() / total_inverse, impulse * friction)
+                    friction_vector = tangent * friction_impulse
                     if first.rigidbody and inv_a:
-                        first.rigidbody.velocity = velocity_a - impulse_vector * inv_a
+                        first.rigidbody.velocity = first.rigidbody.velocity + friction_vector * inv_a
                     if second.rigidbody and inv_b:
-                        second.rigidbody.velocity = velocity_b + impulse_vector * inv_b
-                    # Frottement tangent simplifié, sans modèle angulaire.
-                    va = first.rigidbody.velocity if first.rigidbody else Vector3.ZERO
-                    vb = second.rigidbody.velocity if second.rigidbody else Vector3.ZERO
-                    tangent_velocity = (vb - va) - normal * (vb - va).dot(normal)
-                    tangent = tangent_velocity.normalized()
-                    if tangent.length_squared() > 0.0:
-                        friction_a = first.rigidbody.friction if first.rigidbody else 0.6
-                        friction_b = second.rigidbody.friction if second.rigidbody else 0.6
-                        friction = math.sqrt(friction_a * friction_b)
-                        friction_impulse = min(tangent_velocity.length() / total_inverse, impulse * friction)
-                        friction_vector = tangent * friction_impulse
-                        if first.rigidbody and inv_a:
-                            first.rigidbody.velocity = first.rigidbody.velocity + friction_vector * inv_a
-                        if second.rigidbody and inv_b:
-                            second.rigidbody.velocity = second.rigidbody.velocity - friction_vector * inv_b
+                        second.rigidbody.velocity = second.rigidbody.velocity - friction_vector * inv_b
         self._contacts = contacts
         self.last_step_contacts = contact_count
         return contact_count
