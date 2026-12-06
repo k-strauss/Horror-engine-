@@ -250,6 +250,29 @@ void main() {
 }
 """
 
+SKYBOX_VERTEX_SHADER = """#version 330 core
+layout (location = 0) in vec3 a_position;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+out vec3 v_direction;
+void main() {
+    v_direction = a_position;
+    vec4 clip_position = u_projection * mat4(mat3(u_view)) * vec4(a_position, 1.0);
+    gl_Position = clip_position.xyww;
+}
+"""
+SKYBOX_FRAGMENT_SHADER = """#version 330 core
+in vec3 v_direction;
+uniform samplerCube u_skybox;
+out vec4 frag_color;
+void main() {
+    vec3 color = texture(u_skybox, normalize(v_direction)).rgb;
+    color = color / (color + vec3(1.0));
+    color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
+    frag_color = vec4(color, 1.0);
+}
+"""
+
 class MeshRenderer:
     """Compile les shaders, ombres directionnelles et buffers GPU des maillages."""
     def __init__(self) -> None:
@@ -275,6 +298,10 @@ class MeshRenderer:
         self.environment_path: str | None = None
         self.environment_enabled = True
         self.environment_intensity = 0.35
+        self.skybox_enabled = True
+        self._skybox_program = 0
+        self._skybox_uniforms: dict[str, int] = {}
+        self._skybox_vao = self._skybox_vbo = 0
         self.skybox_enabled = True
         self.fog_enabled = True
         self.fog_color = (0.035, 0.045, 0.065)
@@ -403,6 +430,7 @@ class MeshRenderer:
             "u_far_plane": glGetUniformLocation(point_program, "u_far_plane"),
         }
         self._create_default_environment()
+        self._create_skybox()
         self._create_grid()
         self._gizmo_vao = glGenVertexArrays(1)
         self._gizmo_vbo = glGenBuffers(1)
@@ -752,6 +780,79 @@ class MeshRenderer:
             glBindTexture(GL_TEXTURE_CUBE_MAP, 0)
         return texture
 
+    def _create_skybox(self) -> None:
+        """Crée le cube de fond utilisé pour afficher la cubemap."""
+        vertex = fragment = program = 0
+        try:
+            vertex = self._compile_shader(GL_VERTEX_SHADER, SKYBOX_VERTEX_SHADER)
+            fragment = self._compile_shader(GL_FRAGMENT_SHADER, SKYBOX_FRAGMENT_SHADER)
+            program = glCreateProgram()
+            glAttachShader(program, vertex)
+            glAttachShader(program, fragment)
+            glLinkProgram(program)
+            if not glGetProgramiv(program, GL_LINK_STATUS):
+                raise RuntimeError(f"Échec de liaison du shader skybox : {glGetProgramInfoLog(program)!r}")
+            self._skybox_program = program
+            self._skybox_uniforms = {
+                "u_view": glGetUniformLocation(program, "u_view"),
+                "u_projection": glGetUniformLocation(program, "u_projection"),
+                "u_skybox": glGetUniformLocation(program, "u_skybox"),
+            }
+            vertices = array("f", (
+                -1,-1,-1, 1,-1,-1, 1,1,-1, 1,1,-1, -1,1,-1, -1,-1,-1,
+                -1,-1,1, 1,-1,1, 1,1,1, 1,1,1, -1,1,1, -1,-1,1,
+                -1,1,1, -1,1,-1, -1,-1,-1, -1,-1,-1, -1,-1,1, -1,1,1,
+                1,1,1, 1,1,-1, 1,-1,-1, 1,-1,-1, 1,-1,1, 1,1,1,
+                -1,-1,-1, 1,-1,-1, 1,-1,1, 1,-1,1, -1,-1,1, -1,-1,-1,
+                -1,1,-1, 1,1,-1, 1,1,1, 1,1,1, -1,1,1, -1,1,-1,
+            ))
+            self._skybox_vao = glGenVertexArrays(1)
+            self._skybox_vbo = glGenBuffers(1)
+            glBindVertexArray(self._skybox_vao)
+            glBindBuffer(GL_ARRAY_BUFFER, self._skybox_vbo)
+            glBufferData(GL_ARRAY_BUFFER, vertices, GL_STATIC_DRAW)
+            glEnableVertexAttribArray(0)
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, None)
+            glBindVertexArray(0)
+        except Exception:
+            if self._skybox_vbo:
+                glDeleteBuffers(1, [self._skybox_vbo])
+                self._skybox_vbo = 0
+            if self._skybox_vao:
+                glDeleteVertexArrays(1, [self._skybox_vao])
+                self._skybox_vao = 0
+            if program:
+                glDeleteProgram(program)
+            self._skybox_program = 0
+            raise
+        finally:
+            if vertex:
+                glDeleteShader(vertex)
+            if fragment:
+                glDeleteShader(fragment)
+
+    def render_skybox(self, view: Matrix4, projection: Matrix4) -> bool:
+        """Dessine le panorama en fond, indépendamment de la translation caméra."""
+        if not self.initialized or not self.skybox_enabled or not self.environment_texture or not self._skybox_program:
+            return False
+        glDepthFunc(GL_LEQUAL)
+        glDepthMask(False)
+        try:
+            glUseProgram(self._skybox_program)
+            glUniformMatrix4fv(self._skybox_uniforms["u_view"], 1, GL_FALSE, self._matrix_data(view))
+            glUniformMatrix4fv(self._skybox_uniforms["u_projection"], 1, GL_FALSE, self._matrix_data(projection))
+            glUniform1i(self._skybox_uniforms["u_skybox"], 0)
+            glActiveTexture(GL_TEXTURE0)
+            glBindTexture(GL_TEXTURE_CUBE_MAP, self.environment_texture)
+            glBindVertexArray(self._skybox_vao)
+            glDrawArrays(GL_TRIANGLES, 0, 36)
+        finally:
+            glBindVertexArray(0)
+            glBindTexture(GL_TEXTURE_CUBE_MAP, 0)
+            glDepthMask(True)
+            glDepthFunc(GL_LESS)
+        return True
+
     def _create_default_environment(self) -> None:
         faces = procedural_cubemap_faces(self.environment_resolution)
         self.environment_texture = self._upload_environment_faces(faces, self.environment_resolution)
@@ -948,6 +1049,14 @@ class MeshRenderer:
         if self.environment_texture:
             glDeleteTextures(1, [self.environment_texture])
             self.environment_texture = 0
+        if self._skybox_vbo:
+            glDeleteBuffers(1, [self._skybox_vbo])
+        if self._skybox_vao:
+            glDeleteVertexArrays(1, [self._skybox_vao])
+        if self._skybox_program:
+            glDeleteProgram(self._skybox_program)
+        self._skybox_vbo = self._skybox_vao = self._skybox_program = 0
+        self._skybox_uniforms.clear()
         if self._textures:
             glDeleteTextures(len(self._textures), list(self._textures.values()))
         self._textures.clear()
