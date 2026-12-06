@@ -93,7 +93,7 @@ class _Obstacle:
     maximum_z: float
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, order=True, slots=True)
 class _Node:
     x: int
     z: int
@@ -278,12 +278,12 @@ class NavigationWorld:
     def _invalidate_bounds(self, item):
         self._revision += 1
         radius = self.agent_radius + self.cell_size
-        for key in tuple(self._cache):
-            start, goal, *_ = key
-            for point in (start, goal):
-                if (item.minimum_x-radius <= point.x <= item.maximum_x+radius and
-                    item.minimum_z-radius <= point.z <= item.maximum_z+radius):
-                    self._cache.pop(key, None)
+        for key, route in tuple(self._cache.items()):
+            points = (key[0], key[1], *route)
+            if any(item.minimum_x-radius <= point.x <= item.maximum_x+radius and
+                   item.minimum_z-radius <= point.z <= item.maximum_z+radius
+                   for point in points):
+                self._cache.pop(key, None)
 
     def _nearest_node(self, position):
         best, distance = None, math.inf
@@ -351,7 +351,7 @@ class NavigationWorld:
             raise ValueError("Les positions doivent être finies.")
         with self._lock:
             self._ensure_open()
-            key = (start, goal, self._revision)
+            key = (start, goal)
             if use_cache and key in self._cache:
                 return list(self._cache[key])
             result = self._path(start, goal)
