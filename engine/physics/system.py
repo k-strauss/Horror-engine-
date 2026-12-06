@@ -240,6 +240,7 @@ class PhysicsSystem(EngineSystem):
         max_distance: float = 100.0,
         *,
         include_triggers: bool = False,
+        ignore_object: GameObject | None = None,
     ) -> RaycastHit | None:
         if not isinstance(origin, Vector3) or not isinstance(direction, Vector3):
             raise TypeError("L'origine et la direction du rayon doivent être des Vector3.")
@@ -253,6 +254,8 @@ class PhysicsSystem(EngineSystem):
             raise ValueError("La direction du rayon ne peut pas être nulle.")
         closest: RaycastHit | None = None
         for body in self._bodies():
+            if body.obj is ignore_object:
+                continue
             if body.collider.is_trigger and not include_triggers:
                 continue
             t_min, t_max = 0.0, distance_limit
