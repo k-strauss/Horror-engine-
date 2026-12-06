@@ -18,9 +18,10 @@ from .audio import AudioSourceComponent
 from engine.physics import BoxColliderComponent, RigidBodyComponent
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
 from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
+from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 6
+_VERSION = 7
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -30,8 +31,8 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
-    maillages, matériaux PBR et lumières. Les versions 1 à 4 restent prises en charge.
+    Version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    maillages, matériaux PBR et lumières. Les versions 1 à 6 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
 
@@ -152,6 +153,26 @@ class SceneSerializer:
                     "attack_damage": component.attack_damage, "attack_cooldown": component.attack_cooldown,
                     "search_duration": component.search_duration,
                     "patrol_points": [cls._vector(point) for point in component.patrol_points],
+                })
+            elif isinstance(component, InventoryComponent):
+                components.append({
+                    "type": "InventoryComponent", "enabled": bool(component.enabled),
+                    "max_slots": component.max_slots, "stack_limit": component.stack_limit,
+                    "items": dict(component.items),
+                })
+            elif isinstance(component, ItemPickupComponent):
+                components.append({
+                    "type": "ItemPickupComponent", "enabled": bool(component.enabled),
+                    "item_id": component.item_id, "display_name": component.display_name,
+                    "quantity": component.quantity,
+                })
+            elif isinstance(component, LockedDoorComponent):
+                components.append({
+                    "type": "LockedDoorComponent", "enabled": bool(component.enabled),
+                    "required_item_id": component.required_item_id,
+                    "consume_key": component.consume_key, "locked": component.locked,
+                    "locked_message": component.locked_message,
+                    "unlocked_message": component.unlocked_message,
                 })
             elif isinstance(component, InteractableComponent):
                 components.append({
@@ -389,6 +410,31 @@ class SceneSerializer:
                     search_duration=cls._number(component_raw.get("search_duration", 5.0), "durée recherche"),
                     patrol_points=[cls._read_vector(p, "point patrouille") for p in patrol],
                 )
+            elif component_type == "InventoryComponent" and version >= 7:
+                items = component_raw.get("items", {})
+                if not isinstance(items, dict) or len(items) > 256:
+                    raise ValueError("Inventaire JSON invalide.")
+                inventory = InventoryComponent(component_raw.get("max_slots", 12), component_raw.get("stack_limit", 99))
+                for item_id, quantity in items.items():
+                    if inventory.add_item(item_id, quantity) != quantity:
+                        raise ValueError("Pile d'inventaire invalide ou trop grande.")
+                component = inventory
+            elif component_type == "ItemPickupComponent" and version >= 7:
+                name = component_raw.get("display_name")
+                if name is not None and not isinstance(name, str):
+                    raise ValueError("Le nom de l'objet doit être une chaîne.")
+                component = ItemPickupComponent(component_raw.get("item_id", ""), name, component_raw.get("quantity", 1))
+            elif component_type == "LockedDoorComponent" and version >= 7:
+                for flag in ("consume_key", "locked"):
+                    if not isinstance(component_raw.get(flag, flag == "locked"), bool):
+                        raise ValueError(f"{flag} doit être booléen.")
+                component = LockedDoorComponent(
+                    component_raw.get("required_item_id", ""),
+                    consume_key=component_raw.get("consume_key", False),
+                    locked=component_raw.get("locked", True),
+                    locked_message=component_raw.get("locked_message", "La porte est verrouillée."),
+                    unlocked_message=component_raw.get("unlocked_message", "La serrure s'ouvre."),
+                )
             elif component_type == "InteractableComponent" and version >= 5:
                 opened = component_raw.get("is_open", False)
                 if not isinstance(opened, bool):
@@ -421,7 +467,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
