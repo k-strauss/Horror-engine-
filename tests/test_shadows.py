@@ -24,9 +24,9 @@ class DirectionalShadowMatrixTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             directional_shadow_matrix(Vector3(0, -1, 0), target=Vector3(float("inf"), 0, 0))
         with self.assertRaises(ValueError):
-            directional_shadow_matrix(Vector3.DOWN, extent=0)
+            directional_shadow_matrix(Vector3(0, -1, 0), extent=0)
         with self.assertRaises(ValueError):
-            directional_shadow_matrix(Vector3.DOWN, extent=float("nan"))
+            directional_shadow_matrix(Vector3(0, -1, 0), extent=float("nan"))
 
 
 if __name__ == "__main__":
