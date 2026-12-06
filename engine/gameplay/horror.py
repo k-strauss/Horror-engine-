@@ -38,12 +38,16 @@ class HorrorDirectorSystem:
     priority = 190
 
     def __init__(self, scene_system, ai_system=None, rise_speed: float = 2.8,
-                 release_speed: float = 0.65) -> None:
+                 release_speed: float = 0.65, renderer=None) -> None:
         from engine.scene import SceneSystem
         if not isinstance(scene_system, SceneSystem):
             raise TypeError("HorrorDirectorSystem attend un SceneSystem.")
         self.scene_system = scene_system
         self.ai_system = ai_system
+        self.renderer = renderer
+        self._base_fog = None
+        if renderer is not None and all(hasattr(renderer, name) for name in ("fog_start", "fog_end", "fog_color")):
+            self._base_fog = (float(renderer.fog_start), float(renderer.fog_end), tuple(renderer.fog_color))
         self.rise_speed = HorrorLightFlickerComponent._number(rise_speed, "vitesse de montée", 0.01, 20.0)
         self.release_speed = HorrorLightFlickerComponent._number(release_speed, "vitesse de relâchement", 0.01, 20.0)
         self.tension = 0.0
@@ -101,6 +105,13 @@ class HorrorDirectorSystem:
         speed = self.rise_speed if target > self.tension else self.release_speed
         blend = 1.0 - math.exp(-speed * dt)
         self.tension += (target - self.tension) * blend
+        if self.renderer is not None and self._base_fog is not None:
+            base_start, base_end, base_color = self._base_fog
+            fog_scale = 1.0 - 0.38 * self.tension
+            self.renderer.fog_start = max(0.1, base_start * fog_scale)
+            self.renderer.fog_end = max(self.renderer.fog_start + 0.5, base_end * (1.0 - 0.24 * self.tension))
+            darkness = 1.0 - 0.34 * self.tension
+            self.renderer.fog_color = tuple(max(0.0, channel * darkness) for channel in base_color)
         from engine.scene import PointLightComponent
         for obj in self.scene_system.active_scene.iter_objects():
             if not obj.active:
@@ -123,5 +134,7 @@ class HorrorDirectorSystem:
             if light is not None and id(light) in self._base_intensities:
                 light.intensity = self._base_intensities[id(light)]
         self._base_intensities.clear()
+        if self.renderer is not None and self._base_fog is not None:
+            self.renderer.fog_start, self.renderer.fog_end, self.renderer.fog_color = self._base_fog
         self.tension = 0.0
         self.elapsed = 0.0
