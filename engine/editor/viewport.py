@@ -257,7 +257,12 @@ class ViewportSystem(EngineSystem):
         directional = None
         points = []
         for obj in self.scene_system.active_scene.iter_objects():
-            if not obj.active:
+            ancestor = obj.parent
+            hierarchy_active = obj.active
+            while ancestor is not None and hierarchy_active:
+                hierarchy_active = ancestor.active
+                ancestor = ancestor.parent
+            if not hierarchy_active:
                 continue
             direction_component = obj.get_component(DirectionalLightComponent)
             if direction_component is not None and direction_component.enabled and directional is None:
