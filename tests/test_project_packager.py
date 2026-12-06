@@ -7,6 +7,7 @@ import unittest
 import zipfile
 
 from engine.build import ProjectPackager
+from engine.assets import AssetDatabase
 from engine.project import ProjectManager
 from engine.scene import Scene, SceneSerializer
 
@@ -17,6 +18,7 @@ class ProjectPackagerTests(unittest.TestCase):
         scene = Scene("Niveau principal")
         SceneSerializer.save(scene, project.resolve(project.default_scene))
         (project.assets_directory / "readme.txt").write_text("textures et sons", encoding="utf-8")
+        AssetDatabase(project.root).scan()
         return project
 
     def test_build_contains_scene_assets_and_hash_manifest(self):
@@ -27,6 +29,7 @@ class ProjectPackagerTests(unittest.TestCase):
             with zipfile.ZipFile(report.archive) as archive:
                 names = set(archive.namelist())
                 self.assertIn("project.horror", names)
+                self.assertIn(".horror_assets.json", names)
                 self.assertIn("Scenes/Main.scene.json", names)
                 self.assertIn("Assets/readme.txt", names)
                 manifest = json.loads(archive.read("build_manifest.json"))
