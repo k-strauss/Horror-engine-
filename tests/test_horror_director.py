@@ -64,6 +64,20 @@ class HorrorDirectorTests(unittest.TestCase):
         self.assertEqual(renderer.fog_end, 45.0)
         self.assertEqual(renderer.fog_color, (0.035, 0.045, 0.065))
 
+    def test_tension_adapts_audio_mix_and_restores_base_volumes(self):
+        audio = SimpleNamespace(music_volume=0.8, bus_volumes={"AMBIANCE": 0.6})
+        audio.set_music_volume = lambda value: setattr(audio, "music_volume", value)
+        audio.set_bus_volume = lambda bus, value: audio.bus_volumes.__setitem__(bus, value)
+        director = HorrorDirectorSystem(self.scenes, audio_system=audio)
+        self.ai.state = "attack"
+        for _ in range(20):
+            director.update(0.05)
+        self.assertLess(audio.music_volume, 0.8)
+        self.assertGreater(audio.bus_volumes["AMBIANCE"], 0.6)
+        director.shutdown()
+        self.assertEqual(audio.music_volume, 0.8)
+        self.assertEqual(audio.bus_volumes["AMBIANCE"], 0.6)
+
     def test_invalid_flicker_parameters_are_rejected(self):
         with self.assertRaises(ValueError):
             HorrorLightFlickerComponent(strength=1.1)
