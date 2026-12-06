@@ -13,6 +13,8 @@ Le système est autonome, indépendant d'OpenGL et exécuté à pas fixe pour qu
 - **Gravité** : valeur par défaut (0, -9,81, 0), modifiable en direct depuis les Outils.
 - **Pas fixe** : 1/60 s par défaut, accumulateur, maximum de huit sous-pas par image et limitation des grands delta temps.
 - **Broadphase sweep-and-prune** : tri stable des bornes X, élimination rapide des paires disjointes, puis narrow phase AABB sur les candidates ; compteurs de candidates et de tests exposés pour le profilage.
+- **AABB monde des boîtes tournées** : les demi-étendues sont calculées par la matrice absolue `|M| * h`, ce qui conserve une enveloppe correcte après rotation, échelle et transformations parentales (la forme reste une AABB, pas une OBB).
+- **Triggers statiques** : les paires de déclencheurs sans corps dynamique restent évaluées afin de détecter les recouvrements.
 - **Collisions AABB** : détection boîte contre boîte, correction de pénétration et impulsion normale.
 - **Rebond et frottement** : restitution et frottement combinés de façon simple.
 - **Déclencheurs** : les paires sont détectées et signalées sans correction de position.
