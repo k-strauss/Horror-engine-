@@ -6,6 +6,7 @@ from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
 from engine.math import Quaternion, Vector3, Vector4
 from engine.renderer import MeshRenderer
+from engine.renderer.effects import ParticleSystem
 from engine.renderer.shadows import directional_shadow_matrix
 from engine.scene import DirectionalLightComponent, PointLightComponent, SceneSystem
 from .camera import EditorCamera
@@ -26,6 +27,7 @@ class ViewportSystem(EngineSystem):
         self.camera = camera or EditorCamera()
         self.renderer = renderer or MeshRenderer()
         self.state = state or EditorState(scene_system)
+        self.particles = ParticleSystem()
         self.engine = None
         self._orbiting = False
         self._drag_axis: Vector3 | None = None
@@ -244,6 +246,7 @@ class ViewportSystem(EngineSystem):
     def update(self, delta_time: float) -> None:
         if not self.engine:
             return
+        self.particles.update(delta_time, self.camera.position.to_tuple())
         if self.state.selected is not None:
             return
         keys = pygame.key.get_pressed()
@@ -296,6 +299,8 @@ class ViewportSystem(EngineSystem):
         self.renderer.fog_color = self.state.fog_color
         self.renderer.fog_start = self.state.fog_start
         self.renderer.fog_end = self.state.fog_end
+        self.particles.set_style(self.state.particle_style)
+        self.particles.set_count(self.state.particle_count)
         if self.state.environment_reload_requested:
             try:
                 self.renderer.load_environment_map(self.state.environment_path)
@@ -367,6 +372,13 @@ class ViewportSystem(EngineSystem):
 
         for root in self.scene_system.active_scene.root_objects:
             draw_branch(root)
+        if self.state.particles_enabled:
+            self.renderer.render_particles(self.particles.vertex_data(), view, projection)
+        if self.state.postprocess_enabled:
+            self.renderer.render_postprocess(
+                width, height, self.engine.elapsed_time,
+                self.state.vignette_intensity, self.state.film_grain_intensity,
+            )
         if self.state.selected is not None:
             obj = self.state.selected
             axes = tuple(self._gizmo_axes(obj)[name] for name in ("X", "Y", "Z"))
