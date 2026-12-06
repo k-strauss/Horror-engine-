@@ -35,6 +35,12 @@ class EditorState:
         self.fog_color = (0.035, 0.045, 0.065)
         self.fog_start = 8.0
         self.fog_end = 45.0
+        self.particles_enabled = True
+        self.particle_style = "Poussière"
+        self.particle_count = 100
+        self.postprocess_enabled = True
+        self.vignette_intensity = 0.32
+        self.film_grain_intensity = 0.035
 
     @property
     def selected(self) -> GameObject | None:
@@ -120,6 +126,34 @@ class EditorState:
         if not (0.0 <= start_value < end_value <= 10000.0):
             raise ValueError("La portée du brouillard exige 0 <= début < fin <= 10000.")
         self.fog_start, self.fog_end = start_value, end_value
+
+    def set_particles_enabled(self, enabled: bool) -> None:
+        self.particles_enabled = bool(enabled)
+
+    def set_particle_style(self, style: str) -> None:
+        if style not in ("Poussière", "Fumée", "Braises"):
+            raise ValueError("Style de particules inconnu.")
+        self.particle_style = style
+
+    def set_particle_count(self, count: int) -> None:
+        if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= 1000:
+            raise ValueError("Le nombre de particules doit être entre 0 et 1000.")
+        self.particle_count = count
+
+    def set_postprocess_enabled(self, enabled: bool) -> None:
+        self.postprocess_enabled = bool(enabled)
+
+    def set_vignette_intensity(self, intensity: float) -> None:
+        value = float(intensity)
+        if not 0.0 <= value <= 1.0:
+            raise ValueError("L'intensité du vignettage doit être entre 0 et 1.")
+        self.vignette_intensity = value
+
+    def set_film_grain_intensity(self, intensity: float) -> None:
+        value = float(intensity)
+        if not 0.0 <= value <= 0.25:
+            raise ValueError("Le grain doit être entre 0 et 0,25.")
+        self.film_grain_intensity = value
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
         """Ajuste l'objet principal ; les autres restent sélectionnés."""
