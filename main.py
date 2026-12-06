@@ -8,13 +8,14 @@ from engine.gameplay.components import InteractableComponent, PlayerControllerCo
 from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
 from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
 from engine.gameplay.ai_system import MonsterAISystem
+from engine.gameplay.horror import HorrorDirectorSystem, HorrorLightFlickerComponent
 from engine.gameplay.system import PlayerControllerSystem
 from engine.core.engine import configure_logging
 from engine.editor import EditorState, EditorUISystem, ViewportSystem
 from engine.geometry import MeshComponent, create_cube, create_plane, create_uv_sphere
 from engine.material import Material
 from engine.math import Transform, Vector3
-from engine.scene import DirectionalLightComponent, GameObject, Scene, SceneSystem
+from engine.scene import DirectionalLightComponent, PointLightComponent, GameObject, Scene, SceneSystem
 
 def create_demo_scene() -> Scene:
     """Construit une scène de démonstration avec joueur, porte et monstre."""
@@ -42,6 +43,10 @@ def create_demo_scene() -> Scene:
     monster.add_component(MonsterAIComponent(patrol_points=[Vector3(4,0,-2),Vector3(4,0,2),Vector3(2,0,2)]))
     monster.add_component(HealthComponent(150)); scene.add_object(monster)
     sun=GameObject("Lumière directionnelle"); sun.add_component(DirectionalLightComponent()); scene.add_object(sun)
+    horror_lamp=GameObject("Lampe vacillante",Transform(position=Vector3(-2,2,-1)))
+    horror_lamp.add_component(PointLightComponent((1.0,.48,.22),12.0,10.0))
+    horror_lamp.add_component(HorrorLightFlickerComponent(strength=.32,frequency=8.5,seed=23))
+    scene.add_object(horror_lamp)
     return scene
 
 def main() -> int:
@@ -55,6 +60,7 @@ def main() -> int:
         player_system=PlayerControllerSystem(scene_system,physics_system,viewport); engine.register_system(player_system)
         ai_system=MonsterAISystem(scene_system,physics_system); player_system.noise_reporter=ai_system.report_noise
         engine.register_system(ai_system)
+        engine.register_system(HorrorDirectorSystem(scene_system, ai_system))
         audio_system=AudioSystem(scene_system,listener_provider=lambda:viewport.camera); engine.register_system(audio_system)
         engine.register_system(viewport)
         engine.register_system(EditorUISystem(scene_system,editor_state,audio_system=audio_system,physics_system=physics_system,player_system=player_system,ai_system=ai_system))
