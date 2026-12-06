@@ -9,8 +9,8 @@
 - Quantité partielle restante dans le monde lorsque l'inventaire ne peut pas tout contenir.
 - Portes verrouillées par identifiant de clé ; consommation facultative, une seule fois.
 - Inspecteur pour ajouter/configurer les composants et HUD textuel de l'inventaire.
-- Persistance JSON v7, y compris contenu de l'inventaire, quantité restante, état du verrou et options.
-- Rétrocompatibilité des scènes v1 à v6.
+- Persistance des données d'inventaire dans le format de scène JSON v8 (composants inventaire introduits en v7), y compris contenu de l'inventaire, quantité restante, état du verrou et options.
+- Rétrocompatibilité des scènes v1 à v7.
 
 ## Utilisation
 1. Ajouter un composant Inventaire au joueur.
@@ -29,7 +29,7 @@ inventory.remove_item("cle_laboratoire", 1)
 inventory.set_limits(max_slots=16, stack_limit=50)
 ```
 
-`add_item` renvoie la quantité réellement ajoutée ; `remove_item` renvoie un booléen et ne retire rien si la quantité est insuffisante. `set_limits` refuse les nouvelles limites qui rendraient le contenu actuel invalide.
+`add_item` renvoie la quantité réellement ajoutée ; `remove_item` renvoie un booléen et ne retire rien si la quantité est insuffisante. `set_limits` refuse les nouvelles limites qui rendraient le contenu actuel invalide. Les propriétés `max_slots` et `stack_limit` appliquent les mêmes contrôles en affectation directe ; `count` valide aussi l'état public avant lecture.
 
 ## Limites restantes
 - HUD textuel, pas encore de grille d'icônes, glisser-déposer, équipement ou raccourcis.
