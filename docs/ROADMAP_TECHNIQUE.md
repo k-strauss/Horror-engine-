@@ -98,8 +98,8 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 
 ### 33 — Pipeline d'assets et projets — fondations ajoutées, intégration à poursuivre
 - Gestionnaire de projets et base d'assets locale avec GUID, classification et empreintes : première implémentation ajoutée en phase 1.
-- Importers glTF/GLB/FBX, conversion/cache des textures et sons, métadonnées et détection des ressources manquantes : à réaliser.
-- Références GUID dans les scènes, packaging des dépendances, rechargement à chaud, annulation/rétablissement et autosave : à réaliser.
+- Import glTF/GLB statique, dépendances externes confinées, GUID dans les scènes, résolution à l'ouverture et cache mémoire indexé par SHA-256 : livrés.
+- glTF complet, FBX, conversion/cache persistant des textures et sons, packaging, import asynchrone, annulation/rétablissement et autosave : à réaliser.
 
 ### 34 — Runtime autonome
 - Séparer clairement éditeur, runtime et modules communs.
@@ -137,4 +137,4 @@ Le socle existant des étapes 1 à 26 est consolidé : gestionnaire de projets, 
 
 ## État
 
-Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose du gestionnaire de projets, de la base d'assets, d'un importeur glTF/GLB statique et de GUID persistés, mais reste soumise aux validations de production listées dans son rapport. La phase 2 a reçu un premier lot concret (directeur de tension, éclairage vacillant, audition avec occlusion), sans atteindre la parité avec un moteur AAA. Les étapes 27 à 32 et 34 à 37 restent à réaliser ; l'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
+Les étapes 1 à 23 sont déclarées implémentées dans le README historique ; les étapes 24 et 25 ont été consolidées sur la branche de développement, avec les réserves matérielles décrites dans leurs rapports. L'étape 26 dispose désormais d'une première implémentation multi-couches basée sur les colliders. La phase 1 dispose du gestionnaire de projets, de la base d'assets, d'un importeur glTF/GLB statique, de GUID persistés, d'un résolveur de références et d'un cache mémoire à invalidation SHA-256. Les validations de production listées dans son rapport restent obligatoires. La phase 2 a reçu un premier lot concret (directeur de tension, éclairage vacillant, audition avec occlusion), sans atteindre la parité avec un moteur AAA. Les étapes 27 à 32 et 34 à 37 restent à réaliser ; l'étape 33 est partiellement engagée. Les réserves matérielles des étapes 24 à 26 demeurent à valider.
