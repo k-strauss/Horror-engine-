@@ -7,9 +7,10 @@ import pygame
 from imgui.integrations.pygame import PygameRenderer
 from engine.core.system import EngineSystem
 from engine.geometry import MeshComponent
+from engine.material import Material
 from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
-from engine.scene import GameObject, SceneSerializer, SceneSystem
+from engine.scene import DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
 from .editor_state import EditorState
 
 LOGGER = logging.getLogger("horror_engine.editor.ui")
@@ -122,9 +123,11 @@ class EditorUISystem(EngineSystem):
         imgui.same_line()
         if imgui.button("+ Porte"):
             create("door")
-        if imgui.button("+ Lumière"):
+        if imgui.button("+ Lumière ponctuelle"):
             create("light")
         imgui.same_line()
+        if imgui.button("+ Lumière directionnelle"):
+            create("directional_light")
         if imgui.button("+ Caméra"):
             create("camera")
         if imgui.button("+ Monstre"):
@@ -160,7 +163,7 @@ class EditorUISystem(EngineSystem):
     def _draw_inspector(self) -> None:
         width, _ = pygame.display.get_window_size()
         imgui.set_next_window_position(max(260, width - 310), 10)
-        imgui.set_next_window_size(300, 460, condition=imgui.ONCE)
+        imgui.set_next_window_size(300, 650, condition=imgui.ONCE)
         imgui.begin("Inspecteur", True)
         obj = self.state.selected
         if len(self.state.selected_objects) > 1:
@@ -192,6 +195,72 @@ class EditorUISystem(EngineSystem):
                 transform.rotation = Quaternion(*values).normalized()
             except (TypeError, ValueError):
                 LOGGER.warning("Valeur de quaternion ignorée pour %s.", obj.name)
+        imgui.separator()
+        mesh_component = obj.get_component(MeshComponent)
+        if mesh_component is not None:
+            imgui.text("MATÉRIAU PBR")
+            material = mesh_component.material
+            changed, values = imgui.input_float3("Couleur RGB", *material.base_color)
+            if changed:
+                try:
+                    material.base_color = Material._color(values, "couleur de base")
+                except ValueError:
+                    pass
+            changed, value = imgui.slider_float("Métallique", material.metallic, 0.0, 1.0)
+            if changed:
+                material.metallic = value
+            changed, value = imgui.slider_float("Rugosité", material.roughness, 0.04, 1.0)
+            if changed:
+                material.roughness = value
+            changed, values = imgui.input_float3("Émission RGB", *material.emissive)
+            if changed:
+                try:
+                    material.emissive = Material._color(values, "émission", maximum=100.0)
+                except ValueError:
+                    pass
+            changed, texture_path = imgui.input_text("Texture albedo", material.texture_path or "", 260)
+            if changed:
+                material.texture_path = texture_path.strip() or None
+            changed, uv_values = imgui.input_float2("Répétition UV", *material.uv_tiling)
+            if changed:
+                try:
+                    material.uv_tiling = tuple(Material._factor(v, "tiling UV", 0.001, 1000.0) for v in uv_values)
+                except ValueError:
+                    pass
+        point_light = obj.get_component(PointLightComponent)
+        if point_light is not None:
+            imgui.separator()
+            imgui.text("LUMIÈRE PONCTUELLE")
+            changed, values = imgui.input_float3("Couleur lumière", *point_light.color)
+            if changed:
+                try:
+                    point_light.color = Material._color(values, "couleur lumière", maximum=100.0)
+                except ValueError:
+                    pass
+            changed, value = imgui.input_float("Intensité lumière", point_light.intensity)
+            if changed:
+                point_light.intensity = max(0.0, min(100000.0, value))
+            changed, value = imgui.input_float("Portée lumière", point_light.range)
+            if changed:
+                point_light.range = max(0.1, min(10000.0, value))
+        directional_light = obj.get_component(DirectionalLightComponent)
+        if directional_light is not None:
+            imgui.separator()
+            imgui.text("LUMIÈRE DIRECTIONNELLE")
+            changed, values = imgui.input_float3("Direction lumière", *directional_light.direction.to_tuple())
+            if changed:
+                direction = Vector3(*values).normalized()
+                if direction.length_squared() > 1e-12:
+                    directional_light.direction = direction
+            changed, values = imgui.input_float3("Couleur directionnelle", *directional_light.color)
+            if changed:
+                try:
+                    directional_light.color = Material._color(values, "couleur lumière", maximum=100.0)
+                except ValueError:
+                    pass
+            changed, value = imgui.input_float("Intensité directionnelle", directional_light.intensity)
+            if changed:
+                directional_light.intensity = max(0.0, min(100000.0, value))
         imgui.separator()
         imgui.text("COMPOSANTS")
         if not obj.components:
