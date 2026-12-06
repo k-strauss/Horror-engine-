@@ -925,15 +925,16 @@ class MeshRenderer:
                 (POST_VERTEX_SHADER, POST_FRAGMENT_SHADER),
             ):
                 vertex = self._compile_shader(GL_VERTEX_SHADER, vertex_source)
+                shaders.append(vertex)
                 fragment = self._compile_shader(GL_FRAGMENT_SHADER, fragment_source)
-                shaders.extend((vertex, fragment))
+                shaders.append(fragment)
                 program = glCreateProgram()
+                created_programs.append(program)
                 glAttachShader(program, vertex)
                 glAttachShader(program, fragment)
                 glLinkProgram(program)
                 if not glGetProgramiv(program, GL_LINK_STATUS):
                     raise RuntimeError(f"Échec de liaison d'un shader d'effet : {glGetProgramInfoLog(program)!r}")
-                created_programs.append(program)
             self._particle_program, self._post_program = created_programs
             self._particle_uniforms = {
                 "u_view": glGetUniformLocation(self._particle_program, "u_view"),
