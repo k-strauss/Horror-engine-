@@ -11,7 +11,7 @@ int main() {
     NavigationGrid grid(8, 8);
     auto path = grid.find_path({0, 0}, {7, 7});
     assert(!path.empty());
-    assert(path.back() == GridCell{7, 7});
+    assert((path.back() == GridCell{7, 7}));
 
     grid.set_blocked({1, 0});
     grid.set_blocked({0, 1});
@@ -22,11 +22,11 @@ int main() {
     grid.set_blocked({3, 3});
     path = grid.find_path({0, 3}, {7, 3});
     assert(!path.empty());
-    for (const auto cell : path) assert(cell != GridCell{3, 3});
+    for (const auto cell : path) assert((cell != GridCell{3, 3}));
 
     path = grid.find_path({0, 0}, {7, 7}, NavigationOptions{false, true, 1.41421356F});
     assert(!path.empty());
-    assert(path.back() == GridCell{7, 7});
+    assert((path.back() == GridCell{7, 7}));
 
     assert(grid.find_path({2, 2}, {2, 2}).empty());
     assert(grid.find_path({-1, 0}, {2, 2}).empty());
