@@ -225,8 +225,9 @@ class MeshRenderer:
                     accumulators[index] = accumulators[index] + normal
             normals = tuple(item.normalized() for item in accumulators)
         values = array("f")
-        for position, normal in zip(mesh.positions, normals):
-            values.extend((*position.to_tuple(), *normal.to_tuple()))
+        for index, (position, normal) in enumerate(zip(mesh.positions, normals)):
+            uv = mesh.uvs[index] if mesh.uvs else (0.0, 0.0)
+            values.extend((*position.to_tuple(), *normal.to_tuple(), *uv))
         return values
 
     def _upload_mesh(self, mesh: MeshData) -> _GpuMesh:
@@ -238,9 +239,11 @@ class MeshRenderer:
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer)
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, array("I", mesh.indices), GL_STATIC_DRAW)
             glEnableVertexAttribArray(0)
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 24, None)
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, None)
             glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 24, 12)
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 32, 12)
+            glEnableVertexAttribArray(2)
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 32, 24)
             glBindVertexArray(0)
             return _GpuMesh(vao, vertex_buffer, index_buffer, len(mesh.indices))
         except Exception:
@@ -283,6 +286,7 @@ class MeshRenderer:
         self._set_matrix("u_view", view)
         self._set_matrix("u_projection", projection)
         glUniform3f(self._uniforms["u_color"], 0.20, 0.23, 0.27)
+        glUniform1i(self._uniforms["u_unlit"], 1)
         glBindVertexArray(self._grid_vao)
         glDrawArrays(GL_LINES, 0, self._grid_vertex_count)
         glBindVertexArray(0)
@@ -352,6 +356,7 @@ class MeshRenderer:
             glBindBuffer(GL_ARRAY_BUFFER, self._gizmo_vbo)
             glBufferData(GL_ARRAY_BUFFER, vertices, GL_DYNAMIC_DRAW)
             glUniform3f(self._uniforms["u_color"], *color)
+            glUniform1i(self._uniforms["u_unlit"], 1)
             glDrawArrays(GL_LINES, 0, len(vertices) // 3)
         glBindVertexArray(0)
 
