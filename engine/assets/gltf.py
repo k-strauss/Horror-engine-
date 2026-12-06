@@ -13,7 +13,7 @@ import math
 from pathlib import Path
 import struct
 from dataclasses import dataclass
-from urllib.parse import unquote, unquote_to_bytes
+from urllib.parse import unquote, unquote_to_bytes, urlparse
 
 from typing import TYPE_CHECKING
 
@@ -144,6 +144,42 @@ class GltfImporter:
         if not output:
             raise GltfImportError("Le fichier ne contient aucune primitive triangulée.")
         return tuple(output)
+
+    @classmethod
+    def dependencies(cls, filename: str | Path) -> tuple[Path, ...]:
+        """Liste les buffers et images externes requis par un glTF/GLB."""
+        path = Path(filename).expanduser().resolve()
+        raw = path.read_bytes()
+        if raw[:4] == _GLB_MAGIC:
+            document, _ = cls._read_glb(raw)
+        else:
+            document = json.loads(raw.decode("utf-8-sig"))
+        if not isinstance(document, dict) or document.get("asset", {}).get("version") != "2.0":
+            raise GltfImportError("Seuls les fichiers glTF 2.0 sont pris en charge.")
+        dependencies: list[Path] = []
+        for collection in ("buffers", "images"):
+            for entry in document.get(collection, []):
+                uri = entry.get("uri") if isinstance(entry, dict) else None
+                if uri is None or (isinstance(uri, str) and uri.startswith("data:")):
+                    continue
+                if not isinstance(uri, str):
+                    raise GltfImportError("URI de dépendance invalide.")
+                parsed = urlparse(uri)
+                decoded = unquote(parsed.path)
+                if parsed.scheme or parsed.netloc or not decoded or "\\" in decoded:
+                    raise GltfImportError("URI de dépendance externe invalide.")
+                relative = Path(decoded)
+                if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+                    raise GltfImportError("URI de dépendance sortant du dossier du modèle.")
+                candidate = (path.parent / relative).resolve()
+                try:
+                    candidate.relative_to(path.parent.resolve())
+                except ValueError as error:
+                    raise GltfImportError("Dépendance externe hors du dossier du modèle refusée.") from error
+                if not candidate.is_file():
+                    raise GltfImportError(f"Dépendance glTF manquante : {decoded}")
+                dependencies.append(candidate)
+        return tuple(dict.fromkeys(dependencies))
 
     @staticmethod
     def _read_glb(raw: bytes) -> tuple[dict, bytes | None]:
