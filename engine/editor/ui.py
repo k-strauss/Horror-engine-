@@ -302,6 +302,10 @@ class EditorUISystem(EngineSystem):
         changed, shadows_enabled = imgui.checkbox("Ombres dynamiques", self.state.shadows_enabled)
         if changed:
             self.state.set_shadows_enabled(shadows_enabled)
+        imgui.same_line()
+        changed, point_shadows_enabled = imgui.checkbox("Ombres ponctuelles", self.state.point_shadows_enabled)
+        if changed:
+            self.state.set_point_shadows_enabled(point_shadows_enabled)
         imgui.text_disabled("Déplacement 0,25 | Rotation 15° | Échelle 0,1")
         imgui.text_disabled("Flèches / Page précédente / Page suivante : ajuster l'objet sélectionné")
         imgui.end()
