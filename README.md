@@ -264,3 +264,14 @@ Le lot 24 ajoute un collecteur léger accessible par `engine.metrics` (temps fra
 ## Roadmap technique
 
 Le plan complet des travaux après les étapes 1 à 23 est documenté dans [ROADMAP_TECHNIQUE.md](docs/ROADMAP_TECHNIQUE.md). Il couvre l'audit, la navigation et l'IA avancées, l'animation, la physique, l'audio, le rendu, le pipeline d'assets, le runtime autonome, l'export Windows et la stabilisation.
+
+
+## Packaging d'un projet
+
+Un bundle ZIP portable (projet, scènes, assets et manifeste SHA-256) peut être créé après validation de la scène par défaut :
+
+```powershell
+python tools/package_project.py .\MonProjet --profile release
+```
+
+Le résultat est placé dans `Builds/` du projet par défaut. Pour choisir une destination : `--output .\dist\MonProjet.zip`. Les profils disponibles sont `development` et `release`. Ce ZIP est un **bundle de données de projet**, pas encore un exécutable autonome du jeu : le runtime indépendant de l'éditeur et les exports Windows restent à réaliser.
