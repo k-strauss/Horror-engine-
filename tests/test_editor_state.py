@@ -124,6 +124,22 @@ class EditorStateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.state.set_film_grain_intensity(0.3)
 
+    def test_hdr_bloom_and_volumetric_settings_are_validated(self):
+        self.assertTrue(self.state.bloom_enabled)
+        self.state.set_bloom_enabled(False)
+        self.assertFalse(self.state.bloom_enabled)
+        self.state.set_bloom_intensity(2.4)
+        self.assertEqual(self.state.bloom_intensity, 2.4)
+        with self.assertRaises(ValueError):
+            self.state.set_bloom_intensity(5.1)
+        self.assertTrue(self.state.volumetric_fog_enabled)
+        self.state.set_volumetric_fog_enabled(False)
+        self.assertFalse(self.state.volumetric_fog_enabled)
+        self.state.set_volumetric_fog_density(0.12)
+        self.assertEqual(self.state.volumetric_fog_density, 0.12)
+        with self.assertRaises(ValueError):
+            self.state.set_volumetric_fog_density(2.1)
+
     def test_move_nudge_changes_only_selected_axis(self):
         self.state.select(self.obj)
         self.state.set_axis("X")
