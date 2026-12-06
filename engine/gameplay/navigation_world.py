@@ -339,7 +339,7 @@ class NavigationWorld:
                 if candidate < costs.get(neighbor, math.inf):
                     costs[neighbor] = candidate
                     came[neighbor] = current
-                        heuristic = 0.0 if links else math.dist(
+                    heuristic = 0.0 if links else math.dist(
                     (px, bake.heights[neighbor], pz), (goal.x, goal.y, goal.z)
                 )
                     heapq.heappush(queue, (candidate+heuristic, candidate, neighbor))
