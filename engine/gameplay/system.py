@@ -1,6 +1,7 @@
 """Mode de jeu : contrôleur FPS, caméra, saut et interactions."""
 from __future__ import annotations
 
+import math
 import pygame
 from engine.core.system import EngineSystem
 from engine.math import Quaternion, Vector3
@@ -161,4 +162,8 @@ class PlayerControllerSystem(EngineSystem):
 
 def math_yaw_from_rotation(rotation) -> float:
     forward = rotation.rotate_vector(Vector3.FORWARD)
-    return __import__("math").atan2(forward.x, -forward.z)
+    return math.atan2(forward.x, -forward.z)
+
+    def shutdown(self) -> None:
+        if self.play_mode:
+            self.set_play_mode(False)
