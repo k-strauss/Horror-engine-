@@ -18,6 +18,8 @@ from engine.material import Material
 from .object_factory import create_editor_object
 from engine.math import Quaternion, Transform, Vector3
 from engine.scene import AudioSourceComponent, DirectionalLightComponent, GameObject, PointLightComponent, SceneSerializer, SceneSystem
+from engine.assets import AssetDatabase, AssetResolver, GltfImporter
+from engine.project import ProjectManager
 from .editor_state import EditorState
 
 LOGGER = logging.getLogger("horror_engine.editor.ui")
@@ -43,6 +45,14 @@ class EditorUISystem(EngineSystem):
         self._new_object_index = sum(1 for _ in scene_system.active_scene.iter_objects())
         self._scene_path = "projects/ma_scene.json"
         self._file_status = "Aucun fichier chargé"
+        self._project_location = "projects"
+        self._project_name = "HorrorProject"
+        self._project_manifest = ""
+        self._project = None
+        self._asset_database: AssetDatabase | None = None
+        self._asset_resolver: AssetResolver | None = None
+        self._project_status = "Aucun projet ouvert — mode scène autonome"
+        self._model_import_path = ""
 
     def initialize(self, engine) -> None:
         imgui.create_context()
@@ -74,6 +84,10 @@ class EditorUISystem(EngineSystem):
     def _load_scene(self) -> None:
         try:
             scene = SceneSerializer.load(self._scene_path)
+            if self._asset_resolver is not None:
+                report = self._asset_resolver.resolve_scene(scene)
+                if report.unresolved:
+                    self._project_status = f"Références d'assets non résolues : {len(report.unresolved)}"
             self.scene_system.set_active_scene(scene)
             self.state.select(None)
             self._new_object_index = sum(1 for _ in scene.iter_objects())
@@ -83,12 +97,134 @@ class EditorUISystem(EngineSystem):
             self._file_status = f"Erreur de chargement : {error}"
             LOGGER.exception("Impossible de charger la scène.")
 
+    def _create_project(self) -> None:
+        try:
+            project = ProjectManager.create(self._project_location, self._project_name)
+            assets = AssetDatabase(project.root)
+            assets.scan()
+            self._project = project
+            self._asset_database = assets
+            self._asset_resolver = AssetResolver(assets)
+            self._project_manifest = str(project.manifest_path)
+            self._scene_path = str(project.resolve(project.default_scene))
+            SceneSerializer.save(self.scene_system.active_scene, self._scene_path)
+            self._project_status = f"Projet créé : {project.root}"
+            self._file_status = f"Scène initiale créée : {self._scene_path}"
+        except (OSError, TypeError, ValueError) as error:
+            self._project_status = f"Erreur projet : {error}"
+            LOGGER.exception("Impossible de créer le projet.")
+
+    def _open_project(self) -> None:
+        try:
+            project = ProjectManager.open(self._project_manifest)
+            assets = AssetDatabase(project.root)
+            assets.scan()
+            self._project = project
+            self._asset_database = assets
+            self._asset_resolver = AssetResolver(assets)
+            self._project_manifest = str(project.manifest_path)
+            scene_path = project.resolve(project.default_scene)
+            if scene_path.is_file():
+                scene = SceneSerializer.load(scene_path)
+                report = self._asset_resolver.resolve_scene(scene)
+                if report.unresolved:
+                    self._project_status = f"Projet ouvert avec {len(report.unresolved)} référence(s) d'asset non résolue(s)"
+                self.scene_system.set_active_scene(scene)
+                self.state.select(None)
+                self._new_object_index = sum(1 for _ in scene.iter_objects())
+                self._file_status = f"Scène du projet chargée : {scene_path}"
+            else:
+                SceneSerializer.save(self.scene_system.active_scene, scene_path)
+                self._file_status = f"Scène initiale créée : {scene_path}"
+            self._scene_path = str(scene_path)
+            unresolved_count = len(report.unresolved) if scene_path.is_file() else 0
+            self._project_status = f"Projet ouvert : {project.root} ({unresolved_count} référence(s) non résolue(s))"
+        except (OSError, TypeError, ValueError, KeyError) as error:
+            self._project_status = f"Erreur ouverture projet : {error}"
+            LOGGER.exception("Impossible d'ouvrir le projet.")
+
+    def _refresh_assets(self) -> None:
+        if self._asset_database is None:
+            return
+        try:
+            records = self._asset_database.scan()
+            report = self._asset_resolver.resolve_scene(self.scene_system.active_scene) if self._asset_resolver is not None else None
+            reloaded = report.resolved if report is not None else 0
+            unresolved = len(report.unresolved) if report is not None else 0
+            self._project_status = f"Index actualisé : {len(records)} asset(s), {reloaded} maillage(s) résolu(s), {unresolved} erreur(s)"
+        except (OSError, TypeError, ValueError) as error:
+            self._project_status = f"Erreur index assets : {error}"
+            LOGGER.exception("Impossible d'actualiser la base d'assets.")
+
+    def _import_gltf_model(self) -> None:
+        if self._project is None or self._asset_database is None:
+            self._project_status = "Ouvrez ou créez un projet avant d'importer un modèle."
+            return
+        try:
+            source = Path(self._model_import_path).expanduser().resolve()
+            if source.suffix.lower() not in (".gltf", ".glb"):
+                raise ValueError("Formats pris en charge : .gltf et .glb.")
+            for dependency in GltfImporter.dependencies(source):
+                relative_dependency = dependency.relative_to(source.parent)
+                destination = Path("Models") / relative_dependency
+                existing = self._project.assets_directory / destination
+                if existing.exists():
+                    if existing.read_bytes() != dependency.read_bytes():
+                        raise FileExistsError(f"Dépendance déjà présente avec un contenu différent : {destination}")
+                    continue
+                self._asset_database.import_file(dependency, destination)
+            record = self._asset_database.import_file(source, Path("Models") / source.name)
+            imported = GltfImporter.load(self._asset_database.resolve(record.guid))
+            for primitive in imported:
+                self._new_object_index += 1
+                obj = GameObject(f"{primitive.name}_{self._new_object_index}")
+                obj.add_component(MeshComponent(
+                    primitive.mesh, primitive.material, asset_guid=record.guid,
+                    source_mesh_index=primitive.source_mesh_index,
+                    primitive_index=primitive.primitive_index,
+                ))
+                self.scene_system.active_scene.add_object(obj)
+            self._asset_database.scan()
+            self._project_status = f"Import terminé : {len(imported)} primitive(s), GUID {record.guid}"
+            LOGGER.info("Modèle glTF importé : %s (%d primitives)", source, len(imported))
+        except (OSError, TypeError, ValueError, KeyError) as error:
+            self._project_status = f"Erreur import modèle : {error}"
+            LOGGER.exception("Impossible d'importer le modèle glTF.")
+
     def _draw_hierarchy(self) -> None:
         scene = self.scene_system.active_scene
         imgui.set_next_window_position(10, 10, condition=imgui.ONCE)
         imgui.set_next_window_size(250, 500, condition=imgui.ONCE)
         imgui.begin("Hiérarchie", True)
         imgui.text(scene.name)
+        imgui.separator()
+        imgui.text("PROJET")
+        changed, location = imgui.input_text("Dossier parent", self._project_location, 220)
+        if changed:
+            self._project_location = location
+        changed, project_name = imgui.input_text("Nom projet", self._project_name, 100)
+        if changed:
+            self._project_name = project_name
+        if imgui.button("Créer projet"):
+            self._create_project()
+        imgui.same_line()
+        changed, manifest = imgui.input_text("Manifeste / dossier projet", self._project_manifest, 260)
+        if changed:
+            self._project_manifest = manifest
+        if imgui.button("Ouvrir projet"):
+            self._open_project()
+        imgui.text_wrapped(self._project_status)
+        if self._asset_database is not None:
+            imgui.text(f"Assets indexés : {len(self._asset_database.records)}")
+            if imgui.button("Actualiser la base d'assets"):
+                self._refresh_assets()
+            for record in self._asset_database.records[:8]:
+                imgui.bullet_text(f"{record.kind} | {record.path}")
+        changed, model_path = imgui.input_text("Modèle .gltf/.glb", self._model_import_path, 260)
+        if changed:
+            self._model_import_path = model_path
+        if imgui.button("Importer le modèle dans la scène"):
+            self._import_gltf_model()
         imgui.separator()
 
         def draw_object(obj: GameObject) -> None:
@@ -540,9 +676,17 @@ class EditorUISystem(EngineSystem):
                 obj.add_component(InventoryComponent())
         else:
             changed, slots = imgui.input_int("Emplacements", inventory.max_slots)
-            if changed: inventory.max_slots = max(1, min(256, slots))
+            if changed:
+                try:
+                    inventory.set_limits(max_slots=max(1, min(256, slots)))
+                except ValueError as exc:
+                    imgui.text_colored(str(exc), 1.0, 0.35, 0.25)
             changed, stack = imgui.input_int("Taille des piles", inventory.stack_limit)
-            if changed: inventory.stack_limit = max(1, min(999, stack))
+            if changed:
+                try:
+                    inventory.set_limits(stack_limit=max(1, min(999, stack)))
+                except ValueError as exc:
+                    imgui.text_colored(str(exc), 1.0, 0.35, 0.25)
             if inventory.items:
                 for item_id, quantity in sorted(inventory.items.items()):
                     imgui.bullet_text(f"{item_id} : {quantity}")

@@ -1,7 +1,7 @@
 """Tests unitaires du système physique 3D."""
 import unittest
 
-from engine.math import Transform, Vector3
+from engine.math import Quaternion, Transform, Vector3
 from engine.physics import BoxColliderComponent, PhysicsSystem, RigidBodyComponent
 from engine.scene import GameObject, Scene, SceneSystem
 
@@ -48,6 +48,34 @@ class PhysicsTests(unittest.TestCase):
         self.assertGreater(crate.transform.position.x, 0.8)
         self.assertEqual(self.physics.last_step_contacts, 1)
         self.assertTrue(self.physics.active_contacts)
+
+    def test_rotated_box_uses_correct_world_aabb(self):
+        rotated = GameObject(
+            "Poutre",
+            Transform(rotation=Quaternion.from_axis_angle(Vector3(0, 0, 1), 1.5707963267948966)),
+        )
+        rotated.add_component(BoxColliderComponent(Vector3(4.0, 1.0, 1.0)))
+        self.scene.add_object(rotated)
+        obstacle = self.add_box("Obstacle", Vector3(0.0, 1.4, 0.0), dynamic=True, size=Vector3(0.5, 0.5, 0.5))
+        self.physics.step()
+        self.assertIn(tuple(sorted((rotated.id, obstacle.id))), self.physics.active_contacts)
+
+    def test_static_trigger_pair_reports_overlap(self):
+        first = self.add_box("Trigger-A", trigger=True)
+        second = self.add_box("Trigger-B", trigger=True)
+        self.physics.step()
+        self.assertIn(tuple(sorted((first.id, second.id))), self.physics.active_contacts)
+
+    def test_sweep_and_prune_reduces_narrowphase_candidates(self):
+        wall = self.add_box("Mur", Vector3(0.5, 0, 0))
+        crate = self.add_box("Caisse", Vector3.ZERO, dynamic=True)
+        for index in range(20):
+            self.add_box(f"Décor-{index}", Vector3(20 + index * 3, 0, 0))
+        self.physics.step()
+        self.assertEqual(self.physics.last_step_contacts, 1)
+        self.assertEqual(self.physics.last_broadphase_candidates, 1)
+        self.assertEqual(self.physics.last_narrowphase_tests, 1)
+        self.assertIn(tuple(sorted((wall.id, crate.id))), self.physics.active_contacts)
 
     def test_trigger_reports_contact_without_push(self):
         trigger = self.add_box("Déclencheur", trigger=True)

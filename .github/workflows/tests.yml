@@ -1,3 +1,4 @@
+# CI for the Python editor/runtime and the optional C++20 navigation core.
 name: Tests HORROR ENGINE
 
 on:
@@ -23,6 +24,43 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Vérifier la syntaxe Python
-        run: python -m compileall -q engine tests main.py
+        run: python -m compileall -q engine tests tools main.py
       - name: Lancer les tests unitaires
         run: python -m unittest discover -s tests -v
+      - name: Benchmark A* (smoke test)
+        run: python benchmarks/benchmark_navigation.py --size 32 --density 0.12 --seed 20261206 --warmup 1 --iterations 3
+
+  native-cpp-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Configurer CMake
+        run: cmake -S native -B build/native -DHORROR_BUILD_PYTHON=OFF -DHORROR_BUILD_TESTS=ON
+      - name: Compiler le noyau C++20
+        run: cmake --build build/native --config Release --parallel
+      - name: Exécuter les tests C++
+        run: ctest --test-dir build/native --build-config Release --output-on-failure
+
+  native-python-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer les dépendances Python et pybind11
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pybind11
+      - name: Configurer CMake avec pybind11
+        run: cmake -S native -B build/native-python -DCMAKE_PREFIX_PATH="$(python -m pybind11 --cmakedir)" -DHORROR_BUILD_PYTHON=ON -DHORROR_BUILD_TESTS=ON
+      - name: Compiler l'extension et les tests C++
+        run: cmake --build build/native-python --config Release --parallel
+      - name: Tester le backend Python avec l'extension native
+        env:
+          PYTHONPATH: build/native-python
+        run: python -m unittest discover -s tests -p "test_native_navigation_adapter.py" -v

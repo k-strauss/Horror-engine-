@@ -32,9 +32,13 @@ Créer un éditeur 3D Windows autonome permettant aux créateurs de construire, 
 - [x] Étape 20 : physique 3D à pas fixe, gravité, corps rigides dynamiques/cinématiques, colliders AABB, collisions, impulsions, rebond, frottement simplifié, déclencheurs, raycasts et inspecteur physique ; scènes JSON v4 compatibles v1/v2/v3.
 - [x] Étape 21 : mode de jeu FPS, caméra première personne, déplacements AZERTY/QWERTY, sprint, saut, capture souris, raycast d'interaction, portes ouvrables, objets activables, HUD et sauvegarde JSON v5 compatible v1 à v4.
 - [x] Étape 22 : IA des monstres (patrouille, suspicion, recherche, poursuite, attaque), perception visuelle, audition, santé, navigation A* sur grille XZ et sauvegarde JSON v6.
-- [x] Étape 23 : inventaire à emplacements et piles, objets ramassables, clés, portes verrouillées, consommation optionnelle des clés, inspecteur et sauvegarde JSON v7 compatible v1 à v6.
+- [x] Étape 23 : inventaire à emplacements et piles, objets ramassables, clés, portes verrouillées, consommation optionnelle des clés, inspecteur et sauvegarde JSON v8 compatible v1 à v7 (inventaire introduit en v7).
 
 ### Conversations suivantes
+
+- [x] Étape 24 : audit de code et CI, consolidation des migrations et mesures CPU/mémoire ; réserves GPU/Windows documentées.
+- [x] Étape 25 : noyau C++20, A* pondéré, binding pybind11 facultatif, fallback Python et benchmark reproductible.
+- [x] Étape 26 : navigation multi-couches depuis colliders, régions, obstacles runtime, cache, requêtes asynchrones et liens inter-étages ; bake polygonal depuis les meshes encore à faire.
 
 - Ombres des lumières ponctuelles supplémentaires, cascaded shadow maps, vrais panoramas HDR haute dynamique, convolution d'irradiance/préfiltrage spéculaire complet, maps de normales et de rugosité, brouillard volumétrique, profondeur de champ, motion blur, SSAO, brouillard volumétrique haute qualité à résolution adaptative, temporal reprojection et pipeline d'éclairage global.
 - IA des ennemis, navigation et systèmes de gameplay d'horreur.
@@ -220,3 +224,54 @@ HORROR-ENGINE/
 ## Licence
 
 Aucune licence open source n'est encore définie. Ne pas redistribuer le code avant clarification de la licence.
+
+
+## Noyau natif C++ (accélération facultative)
+
+Le premier sous-système natif est la navigation A* sur grille. Le moteur conserve un repli Python : l'extension C++ est utilisée lorsqu'elle est compilée et importable, sinon l'algorithme Python continue de fonctionner. Cela évite de rendre l'installation standard dépendante d'un compilateur C++.
+
+### Construire et tester le noyau C++ (Linux/macOS/Windows)
+
+Prérequis : CMake 3.20+ et un compilateur C++20 (Visual Studio 2022, Clang ou GCC récent).
+
+```powershell
+cmake -S native -B build/native -DHORROR_BUILD_PYTHON=OFF -DHORROR_BUILD_TESTS=ON
+cmake --build build/native --config Release
+ctest --test-dir build/native -C Release --output-on-failure
+```
+
+### Construire l'extension Python facultative
+
+```powershell
+python -m pip install -r requirements-native.txt
+$pybind = python -m pybind11 --cmakedir
+cmake -S native -B build/native-python -DCMAKE_PREFIX_PATH=$pybind -DHORROR_BUILD_PYTHON=ON
+cmake --build build/native-python --config Release
+```
+
+Placer le module compilé `_horror_native` dans un emplacement présent dans `PYTHONPATH` (ou dans le paquet moteur) pour activer automatiquement l'accélération. Sans module, le backend Python reste utilisé.
+
+Le code C++ se trouve dans `native/`. Il est isolé de l'éditeur et du rendu : les prochaines migrations devront suivre le même principe, avec une API testable et un fallback tant que le port natif n'est pas validé.
+
+## Noyau natif et benchmark A*
+
+L'étape 25 ajoute un A* C++20 avec coûts de terrain, déplacement en 4/8 directions, prévention configurable des diagonales à travers les coins et fallback Python. Voir [documentation étape 25](docs/ETAPE_25_NOYAU_NATIF_NAVIGATION.md). Benchmark reproductible : `python benchmarks/benchmark_navigation.py --size 128 --density 0.16 --seed 20261206 --warmup 3 --iterations 25`.
+
+## Audit et mesures de performance
+
+Le lot 24 ajoute un collecteur léger accessible par `engine.metrics` (temps frame/update/render, moyenne, médiane, p95, maximum, compteurs, jauges et mémoire Python si `tracemalloc` est actif). Exemple : `engine.metrics.snapshot()`. Les compteurs draw calls et la mémoire GPU doivent encore être raccordés au backend de rendu ; voir [Audit étape 24](docs/AUDIT_ETAPE_24.md).
+
+## Roadmap technique
+
+Le plan complet des travaux après les étapes 1 à 23 est documenté dans [ROADMAP_TECHNIQUE.md](docs/ROADMAP_TECHNIQUE.md). Il couvre l'audit, la navigation et l'IA avancées, l'animation, la physique, l'audio, le rendu, le pipeline d'assets, le runtime autonome, l'export Windows et la stabilisation.
+
+
+## Packaging d'un projet
+
+Un bundle ZIP portable (projet, scènes, assets et manifeste SHA-256) peut être créé après validation de la scène par défaut :
+
+```powershell
+python tools/package_project.py .\MonProjet --profile release
+```
+
+Le résultat est placé dans `Builds/` du projet par défaut. Pour choisir une destination : `--output .\dist\MonProjet.zip`. Les profils disponibles sont `development` et `release`. Ce ZIP est un **bundle de données de projet**, pas encore un exécutable autonome du jeu : le runtime indépendant de l'éditeur et les exports Windows restent à réaliser.

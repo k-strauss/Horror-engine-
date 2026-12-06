@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import tempfile
+from uuid import UUID
 from typing import Any
 
 from engine.geometry import MeshComponent, MeshData
@@ -19,9 +20,11 @@ from engine.physics import BoxColliderComponent, RigidBodyComponent
 from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
 from engine.gameplay.ai_components import HealthComponent, MonsterAIComponent
 from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
+from engine.gameplay.navigation_world import NavigationSurfaceComponent, NavigationObstacleComponent, NavigationLinkComponent
+from engine.gameplay.horror import HorrorLightFlickerComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 7
+_VERSION = 9
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -31,8 +34,8 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
-    maillages, matériaux PBR et lumières. Les versions 1 à 6 restent prises en charge.
+    Version 9 ajoute les composants de scintillement horrifique ; version 8 ajoute les surfaces, obstacles et liens de navigation ; version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    maillages, matériaux PBR et lumières. Les versions 1 à 8 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
 
@@ -71,6 +74,9 @@ class SceneSerializer:
                     "type": "MeshComponent",
                     "enabled": bool(component.enabled),
                     "mesh": cls._encode_mesh(component.mesh),
+                    "asset_guid": component.asset_guid,
+                    "source_mesh_index": component.source_mesh_index,
+                    "primitive_index": component.primitive_index,
                     "material": {
                         "base_color": list(component.material.base_color),
                         "metallic": component.material.metallic,
@@ -95,6 +101,14 @@ class SceneSerializer:
                     "color": list(component.color),
                     "intensity": component.intensity,
                     "range": component.range,
+                })
+            elif isinstance(component, HorrorLightFlickerComponent):
+                components.append({
+                    "type": "HorrorLightFlickerComponent",
+                    "enabled": bool(component.enabled),
+                    "strength": component.strength,
+                    "frequency": component.frequency,
+                    "seed": component.seed,
                 })
             elif isinstance(component, AudioSourceComponent):
                 components.append({
@@ -130,6 +144,24 @@ class SceneSerializer:
                     "linear_damping": component.linear_damping,
                     "velocity": cls._vector(component.velocity),
                 })
+            elif isinstance(component, NavigationSurfaceComponent):
+                components.append({
+                    "type": "NavigationSurfaceComponent", "enabled": bool(component.enabled),
+                    "region_id": component.region_id,
+                    "max_slope_degrees": component.max_slope_degrees,
+                })
+            elif isinstance(component, NavigationObstacleComponent):
+                components.append({
+                    "type": "NavigationObstacleComponent", "enabled": bool(component.enabled),
+                    "dynamic": component.dynamic,
+                })
+            elif isinstance(component, NavigationLinkComponent):
+                components.append({
+                    "type": "NavigationLinkComponent", "enabled": bool(component.enabled),
+                    "start": cls._vector(component.start), "end": cls._vector(component.end),
+                    "bidirectional": component.bidirectional, "cost": component.cost,
+                    "link_id": component.link_id,
+                })
             elif isinstance(component, PlayerControllerComponent):
                 components.append({
                     "type": "PlayerControllerComponent",
@@ -149,12 +181,13 @@ class SceneSerializer:
                     "type": "MonsterAIComponent", "enabled": bool(component.enabled),
                     "walk_speed": component.walk_speed, "chase_speed": component.chase_speed,
                     "sight_range": component.sight_range, "field_of_view": component.field_of_view,
-                    "hearing_range": component.hearing_range, "attack_range": component.attack_range,
+                    "hearing_range": component.hearing_range, "hearing_occlusion": component.hearing_occlusion, "attack_range": component.attack_range,
                     "attack_damage": component.attack_damage, "attack_cooldown": component.attack_cooldown,
                     "search_duration": component.search_duration,
                     "patrol_points": [cls._vector(point) for point in component.patrol_points],
                 })
             elif isinstance(component, InventoryComponent):
+                component.validate()
                 components.append({
                     "type": "InventoryComponent", "enabled": bool(component.enabled),
                     "max_slots": component.max_slots, "stack_limit": component.stack_limit,
@@ -331,7 +364,19 @@ class SceneSerializer:
                     texture_path,
                     tuple(cls._number(v, "tiling UV") for v in uv_tiling),
                 )
-                component = MeshComponent(cls._read_mesh(component_raw.get("mesh")), material)
+                asset_guid = component_raw.get("asset_guid")
+                if asset_guid is not None:
+                    if not isinstance(asset_guid, str):
+                        raise ValueError("Le GUID d'asset du maillage est invalide.")
+                    try:
+                        asset_guid = str(UUID(asset_guid))
+                    except (ValueError, AttributeError) as error:
+                        raise ValueError("Le GUID d'asset du maillage est invalide.") from error
+                component = MeshComponent(
+                    cls._read_mesh(component_raw.get("mesh")), material, asset_guid=asset_guid,
+                    source_mesh_index=component_raw.get("source_mesh_index"),
+                    primitive_index=component_raw.get("primitive_index"),
+                )
             elif component_type == "DirectionalLightComponent":
                 component = DirectionalLightComponent(
                     cls._read_vector(component_raw.get("direction"), "direction de lumière"),
@@ -343,6 +388,12 @@ class SceneSerializer:
                     tuple(cls._number(v, "couleur lumière") for v in component_raw.get("color", [1, 1, 1])),
                     cls._number(component_raw.get("intensity", 8.0), "intensité lumière"),
                     cls._number(component_raw.get("range", 8.0), "portée lumière"),
+                )
+            elif component_type == "HorrorLightFlickerComponent" and version >= 9:
+                component = HorrorLightFlickerComponent(
+                    strength=cls._number(component_raw.get("strength", 0.28), "force scintillement"),
+                    frequency=cls._number(component_raw.get("frequency", 7.0), "fréquence scintillement"),
+                    seed=component_raw.get("seed", 1),
                 )
             elif component_type == "AudioSourceComponent" and version >= 3:
                 component = AudioSourceComponent(
@@ -379,6 +430,27 @@ class SceneSerializer:
                     linear_damping=cls._number(component_raw.get("linear_damping", 0.02), "amortissement"),
                     velocity=cls._read_vector(component_raw.get("velocity", [0, 0, 0]), "vitesse"),
                 )
+            elif component_type == "NavigationSurfaceComponent" and version >= 8:
+                component = NavigationSurfaceComponent(
+                    component_raw.get("region_id", "default"),
+                    max_slope_degrees=cls._number(component_raw.get("max_slope_degrees", 45.0), "pente de navigation"),
+                )
+            elif component_type == "NavigationObstacleComponent" and version >= 8:
+                dynamic = component_raw.get("dynamic", True)
+                if not isinstance(dynamic, bool):
+                    raise ValueError("dynamic doit être booléen.")
+                component = NavigationObstacleComponent(dynamic=dynamic)
+            elif component_type == "NavigationLinkComponent" and version >= 8:
+                bidirectional = component_raw.get("bidirectional", True)
+                if not isinstance(bidirectional, bool):
+                    raise ValueError("bidirectional doit être booléen.")
+                component = NavigationLinkComponent(
+                    cls._read_vector(component_raw.get("start"), "départ du lien"),
+                    cls._read_vector(component_raw.get("end"), "arrivée du lien"),
+                    bidirectional=bidirectional,
+                    cost=cls._number(component_raw.get("cost", 1.0), "coût du lien"),
+                    link_id=component_raw.get("link_id", ""),
+                )
             elif component_type == "PlayerControllerComponent" and version >= 5:
                 component = PlayerControllerComponent(
                     walk_speed=cls._number(component_raw.get("walk_speed", 4.5), "vitesse de marche"),
@@ -404,6 +476,7 @@ class SceneSerializer:
                     sight_range=cls._number(component_raw.get("sight_range", 14.0), "portée vue"),
                     field_of_view=cls._number(component_raw.get("field_of_view", 105.0), "champ vision"),
                     hearing_range=cls._number(component_raw.get("hearing_range", 10.0), "portée auditive"),
+                    hearing_occlusion=cls._number(component_raw.get("hearing_occlusion", 0.22), "atténuation auditive"),
                     attack_range=cls._number(component_raw.get("attack_range", 1.6), "portée attaque"),
                     attack_damage=cls._number(component_raw.get("attack_damage", 15.0), "dégâts"),
                     attack_cooldown=cls._number(component_raw.get("attack_cooldown", 1.2), "délai attaque"),
@@ -467,7 +540,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, 7, 8, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")

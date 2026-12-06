@@ -7,6 +7,7 @@ from engine.physics import PhysicsSystem, RigidBodyComponent
 from engine.scene import SceneSystem
 from .ai_components import HealthComponent, MonsterAIComponent
 from .components import PlayerControllerComponent
+from .behavior_tree import ActionNode, BehaviorTree, ConditionNode, SelectorNode, SequenceNode
 
 class MonsterAISystem(EngineSystem):
     name="monster_ai"; priority=185
@@ -15,6 +16,17 @@ class MonsterAISystem(EngineSystem):
         self.scene_system,self.physics_system=scene_system,physics_system
         self.navigation_grid=navigation_grid; self.player=None; self.player_health=None
         self.enabled=True; self.noises=[]; self.monsters_updated=0
+        def choose(name):
+            return ActionNode(lambda context: context.__setitem__("desired_state", name))
+        self._behavior_tree = BehaviorTree(SelectorNode([
+            SequenceNode([ConditionNode(lambda c: c["visible"] and c["distance"] <= c["ai"].attack_range), choose("attack")]),
+            SequenceNode([ConditionNode(lambda c: c["visible"]), choose("chase")]),
+            SequenceNode([ConditionNode(lambda c: not c["visible"] and c["state"] in ("chase", "attack")), choose("search")]),
+            SequenceNode([ConditionNode(lambda c: c["state"] == "suspicion" and c["ai"].state_timer < 0.6), choose("suspicion")]),
+            SequenceNode([ConditionNode(lambda c: c["heard"] and c["state"] not in ("suspicion", "search", "chase", "attack")), choose("suspicion")]),
+            SequenceNode([ConditionNode(lambda c: c["ai"].last_known_position is not None), choose("search")]),
+            choose("patrol"),
+        ]))
     def report_noise(self,position,loudness=1.0):
         if not isinstance(position,Vector3) or not all(math.isfinite(v) for v in position.to_tuple()): raise ValueError("Position de bruit invalide.")
         loudness=float(loudness)
@@ -37,6 +49,16 @@ class MonsterAISystem(EngineSystem):
         for pos,loudness,_ in self.noises:
             reach=ai.hearing_range*loudness; distance=(pos-monster.world_position).length()
             score=loudness*(1-distance/reach) if reach>0 and distance<=reach else 0
+            if score > 0.0 and distance > 0.25:
+                direction = (pos - monster.world_position).normalized()
+                obstruction = self.physics_system.raycast(
+                    monster.world_position + Vector3(0, 0.8, 0),
+                    direction,
+                    max(0.0, distance - 0.25),
+                    ignore_object=monster,
+                )
+                if obstruction is not None:
+                    score *= ai.hearing_occlusion
             if score>score_best: best,score_best=pos,score
         return best
     def _move(self,obj,target,speed,dt):
@@ -71,17 +93,26 @@ class MonsterAISystem(EngineSystem):
             if ai is None or not ai.enabled: continue
             self.monsters_updated+=1; ai.attack_timer=max(0,ai.attack_timer-dt); ai.state_timer+=dt
             visible=self._visible(monster,player,ai)
+            heard = None
             if visible:
-                ai.last_known_position=player.world_position; self._state(ai,"chase")
+                ai.last_known_position=player.world_position
             else:
                 heard=self._heard(monster,ai)
-                if heard is not None and ai.state not in ("chase","attack"):
-                    ai.last_known_position=heard; self._state(ai,"suspicion")
+                # Un même bruit reste présent plusieurs frames : ne pas réinitialiser
+                # le timer de suspicion à chaque tick, sinon l'enquête ne progresse jamais.
+                if heard is not None and ai.state not in ("chase", "attack", "search"):
+                    changed = ai.last_known_position is None or (heard - ai.last_known_position).length() > 0.25
+                    ai.last_known_position = heard
+                    if ai.state != "suspicion" or changed:
+                        self._state(ai, "suspicion")
             distance=(player.world_position-monster.world_position).length()
-            if ai.state=="attack" and not visible:
-                self._state(ai,"search")
-            if visible and distance<=ai.attack_range:
-                self._state(ai,"attack")
+            decision = {"ai": ai, "visible": visible, "heard": heard is not None,
+                        "distance": distance, "state": ai.state, "desired_state": ai.state}
+            self._behavior_tree.tick(decision)
+            desired_state = decision["desired_state"]
+            if desired_state != ai.state:
+                self._state(ai, desired_state)
+            if ai.state == "attack":
                 body=monster.get_component(RigidBodyComponent)
                 if body: body.velocity=Vector3(0,body.velocity.y,0)
                 if ai.attack_timer<=0:
@@ -90,10 +121,8 @@ class MonsterAISystem(EngineSystem):
                 continue
             if ai.state=="chase":
                 if ai.last_known_position: self._move(monster,ai.last_known_position,ai.chase_speed,dt)
-                if not visible: self._state(ai,"search")
             elif ai.state=="suspicion":
                 if ai.last_known_position: self._move(monster,ai.last_known_position,ai.walk_speed,dt)
-                if ai.state_timer>=.6: self._state(ai,"search")
             elif ai.state=="search":
                 arrived=not ai.last_known_position or self._move(monster,ai.last_known_position,ai.walk_speed,dt)
                 if arrived or ai.state_timer>=ai.search_duration: ai.last_known_position=None; self._state(ai,"patrol")

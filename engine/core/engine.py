@@ -25,6 +25,7 @@ from OpenGL.GL import (
 
 from .config import EngineConfig
 from .events import EventBus
+from .metrics import EngineMetrics
 from .system import EngineSystem
 from .system_manager import SystemManager
 
@@ -49,6 +50,7 @@ class Engine:
         self.opengl_renderer = "Inconnu"
         self.events = EventBus()
         self.systems = SystemManager()
+        self.metrics = EngineMetrics()
 
     def register_system(self, system: EngineSystem) -> None:
         """Enregistre un système avant initialize()/run()."""
@@ -137,16 +139,20 @@ class Engine:
 
     def update(self, delta_time: float) -> None:
         """Met à jour le temps global puis tous les systèmes moteur."""
+        started = time.perf_counter()
         self.delta_time = max(0.0, float(delta_time))
         self.elapsed_time += self.delta_time
         self.events.emit("engine.update", self.delta_time)
         self.systems.update(self.delta_time)
+        self.metrics.record("update_ms", (time.perf_counter() - started) * 1000.0)
 
     def render(self) -> None:
         """Efface les buffers, rend les systèmes puis présente l'image."""
+        started = time.perf_counter()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         self.systems.render()
         pygame.display.flip()
+        self.metrics.record("render_ms", (time.perf_counter() - started) * 1000.0)
 
     def run(self) -> None:
         """Lance la boucle principale jusqu'à la fermeture de la fenêtre."""
@@ -162,6 +168,7 @@ class Engine:
                 current_time = time.perf_counter()
                 raw_delta = current_time - previous_time
                 previous_time = current_time
+                self.metrics.record("frame_ms", max(0.0, raw_delta) * 1000.0)
 
                 # Évite les grands sauts de simulation après une pause ou un ralentissement.
                 self.delta_time = min(max(raw_delta, 0.0), 0.1)

@@ -47,6 +47,36 @@ class SceneSerializationTests(unittest.TestCase):
         self.assertIs(child.parent, root)
         self.assertEqual(child.get_component(MeshComponent).mesh.triangle_count, 2)
 
+    def test_mesh_asset_guid_round_trip_and_validation(self):
+        scene = Scene("Asset GUID")
+        obj = GameObject("Mur")
+        obj.add_component(MeshComponent(create_cube(), asset_guid="00000000-0000-0000-0000-000000000001", source_mesh_index=2, primitive_index=1))
+        scene.add_object(obj)
+        data = SceneSerializer.to_dict(scene)
+        component = data["scene"]["objects"][0]["components"][0]
+        self.assertEqual(component["asset_guid"], "00000000-0000-0000-0000-000000000001")
+        self.assertEqual((component["source_mesh_index"], component["primitive_index"]), (2, 1))
+        restored = SceneSerializer.from_dict(data)
+        restored_component = restored.find_by_name("Mur")[0].get_component(MeshComponent)
+        self.assertEqual(restored_component.asset_guid, "00000000-0000-0000-0000-000000000001")
+        self.assertEqual((restored_component.source_mesh_index, restored_component.primitive_index), (2, 1))
+        component["asset_guid"] = "../outside"
+        with self.assertRaises(ValueError):
+            SceneSerializer.from_dict(data)
+
+    def test_horror_flicker_component_round_trip(self):
+        from engine.gameplay.horror import HorrorLightFlickerComponent
+        scene = Scene("Lumière instable")
+        lamp = GameObject("Lampe")
+        lamp.add_component(PointLightComponent(intensity=12.0))
+        lamp.add_component(HorrorLightFlickerComponent(strength=0.55, frequency=9.0, seed=42))
+        scene.add_object(lamp)
+        data = SceneSerializer.to_dict(scene)
+        self.assertEqual(data["version"], 9)
+        restored = SceneSerializer.from_dict(data)
+        flicker = restored.find_by_name("Lampe")[0].get_component(HorrorLightFlickerComponent)
+        self.assertEqual((flicker.strength, flicker.frequency, flicker.seed), (0.55, 9.0, 42))
+
     def test_round_trip_preserves_material_and_light_components(self):
         scene = Scene("Éclairage PBR")
         mesh_object = GameObject("Métal")
@@ -65,7 +95,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(sun)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_material = restored.find_by_name("Métal")[0].get_component(MeshComponent).material
         self.assertEqual(restored_material, material)
@@ -86,7 +116,7 @@ class SceneSerializationTests(unittest.TestCase):
         root.add_child(child)
         scene.add_object(root)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_source = restored.find_by_name("Couloir")[0].get_component(AudioSourceComponent)
         self.assertEqual(restored_source.sound_path, source.sound_path)
@@ -195,7 +225,7 @@ class SceneSerializationTests(unittest.TestCase):
         ))
         scene.add_object(crate)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Caisse")[0]
         collider = result.get_component(BoxColliderComponent)
@@ -241,7 +271,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(door)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_player = restored.find_by_name("Joueur")[0].get_component(PlayerControllerComponent)
         self.assertEqual(restored_player.walk_speed, 6.0)
@@ -263,7 +293,7 @@ class SceneSerializationTests(unittest.TestCase):
         monster.add_component(HealthComponent(150.0, 120.0))
         scene.add_object(monster)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Monstre")[0]
         ai = result.get_component(MonsterAIComponent)
@@ -295,13 +325,19 @@ class SceneSerializationTests(unittest.TestCase):
         door.add_component(LockedDoorComponent("cle_labo", consume_key=True))
         scene.add_object(door)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         self.assertEqual(restored.find_by_name("Joueur")[0].get_component(InventoryComponent).count("cle_labo"), 2)
         self.assertEqual(restored.find_by_name("Clé")[0].get_component(ItemPickupComponent).quantity, 3)
         lock = restored.find_by_name("Porte")[0].get_component(LockedDoorComponent)
         self.assertTrue(lock.locked)
         self.assertTrue(lock.consume_key)
+
+    def test_version_seven_scenes_remain_supported(self):
+        data = SceneSerializer.to_dict(self.make_scene())
+        data["version"] = 7
+        restored = SceneSerializer.from_dict(data)
+        self.assertEqual(restored.name, "Laboratoire abandonné")
 
     def test_version_six_scenes_remain_supported(self):
         data = SceneSerializer.to_dict(self.make_scene())
