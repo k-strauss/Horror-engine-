@@ -49,6 +49,17 @@ class PhysicsTests(unittest.TestCase):
         self.assertEqual(self.physics.last_step_contacts, 1)
         self.assertTrue(self.physics.active_contacts)
 
+    def test_sweep_and_prune_reduces_narrowphase_candidates(self):
+        wall = self.add_box("Mur", Vector3(0.5, 0, 0))
+        crate = self.add_box("Caisse", Vector3.ZERO, dynamic=True)
+        for index in range(20):
+            self.add_box(f"Décor-{index}", Vector3(20 + index * 3, 0, 0))
+        self.physics.step()
+        self.assertEqual(self.physics.last_step_contacts, 1)
+        self.assertEqual(self.physics.last_broadphase_candidates, 1)
+        self.assertEqual(self.physics.last_narrowphase_tests, 1)
+        self.assertIn(tuple(sorted((wall.id, crate.id))), self.physics.active_contacts)
+
     def test_trigger_reports_contact_without_push(self):
         trigger = self.add_box("Déclencheur", trigger=True)
         body = self.add_box("Joueur", Vector3(0.5, 0, 0), dynamic=True)
