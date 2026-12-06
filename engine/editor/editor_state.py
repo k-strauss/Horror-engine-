@@ -24,6 +24,7 @@ class EditorState:
         self.snap_rotate_degrees = 15.0
         self.snap_scale = 0.1
         self.shadows_enabled = True
+        self.point_shadows_enabled = True
 
     @property
     def selected(self) -> GameObject | None:
@@ -76,6 +77,9 @@ class EditorState:
 
     def set_shadows_enabled(self, enabled: bool) -> None:
         self.shadows_enabled = bool(enabled)
+
+    def set_point_shadows_enabled(self, enabled: bool) -> None:
+        self.point_shadows_enabled = bool(enabled)
 
     def nudge(self, direction: int, amount: float = 0.25) -> bool:
         """Ajuste l'objet principal ; les autres restent sélectionnés."""
