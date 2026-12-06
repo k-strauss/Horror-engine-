@@ -338,6 +338,7 @@ class ViewportSystem(EngineSystem):
             self.renderer.render_point_shadow_map(
                 shadow_instances, point_shadow_position, point_shadow_far_plane, (width, height)
             )
+        self.renderer.begin_scene_capture(width, height)
         self.renderer.render_skybox(view, projection)
         self.renderer.render_grid(view, projection)
 
@@ -374,6 +375,14 @@ class ViewportSystem(EngineSystem):
             draw_branch(root)
         if self.state.particles_enabled:
             self.renderer.render_particles(self.particles.vertex_data(), view, projection)
+        self.renderer.composite_scene(
+            width, height, self.engine.elapsed_time,
+            (projection @ view).inverse(), self.camera.position.to_tuple(),
+            light_direction.to_tuple(), self.state.fog_color,
+            self.state.volumetric_fog_density,
+            self.state.bloom_intensity if self.state.bloom_enabled else 0.0,
+            self.state.volumetric_fog_enabled,
+        )
         if self.state.postprocess_enabled:
             self.renderer.render_postprocess(
                 width, height, self.engine.elapsed_time,
