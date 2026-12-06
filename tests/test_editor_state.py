@@ -100,6 +100,30 @@ class EditorStateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.state.set_fog_range(80.0, 12.0)
 
+    def test_particle_and_postprocess_settings_are_validated(self):
+        self.assertTrue(self.state.particles_enabled)
+        self.state.set_particles_enabled(False)
+        self.assertFalse(self.state.particles_enabled)
+        self.state.set_particle_style("Fumée")
+        self.assertEqual(self.state.particle_style, "Fumée")
+        with self.assertRaises(ValueError):
+            self.state.set_particle_style("Pluie")
+        self.state.set_particle_count(500)
+        self.assertEqual(self.state.particle_count, 500)
+        with self.assertRaises(ValueError):
+            self.state.set_particle_count(1001)
+        self.assertTrue(self.state.postprocess_enabled)
+        self.state.set_postprocess_enabled(False)
+        self.assertFalse(self.state.postprocess_enabled)
+        self.state.set_vignette_intensity(0.7)
+        self.assertEqual(self.state.vignette_intensity, 0.7)
+        with self.assertRaises(ValueError):
+            self.state.set_vignette_intensity(1.1)
+        self.state.set_film_grain_intensity(0.1)
+        self.assertEqual(self.state.film_grain_intensity, 0.1)
+        with self.assertRaises(ValueError):
+            self.state.set_film_grain_intensity(0.3)
+
     def test_move_nudge_changes_only_selected_axis(self):
         self.state.select(self.obj)
         self.state.set_axis("X")
