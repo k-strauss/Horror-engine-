@@ -134,8 +134,8 @@ class PlayerControllerSystem(EngineSystem):
         flat_forward = Vector3(forward.x, 0.0, forward.z).normalized()
         right = self.camera.right
         direction = Vector3.ZERO
-        direction = direction + flat_forward * (float(keys[pygame.K_w]) - float(keys[pygame.K_s]))
-        direction = direction + right * (float(keys[pygame.K_d]) - float(keys[pygame.K_a]))
+        direction = direction + flat_forward * (float(keys[pygame.K_w] or keys[pygame.K_z]) - float(keys[pygame.K_s]))
+        direction = direction + right * (float(keys[pygame.K_d]) - float(keys[pygame.K_a] or keys[pygame.K_q]))
         if direction.length_squared() > 1.0:
             direction = direction.normalized()
         speed = self.controller.walk_speed * (
