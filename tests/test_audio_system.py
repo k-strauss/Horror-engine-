@@ -52,6 +52,24 @@ class AudioSystemTests(unittest.TestCase):
         self.assertFalse(self.system.available)
         self.system.shutdown()
 
+    def test_one_shot_component_does_not_restart_until_its_settings_change(self):
+        obj = GameObject("Son")
+        component = obj.add_component(AudioSourceComponent("one.wav"))
+        self.scene_system.active_scene.add_object(obj)
+        channel = unittest.mock.Mock()
+        channel.get_busy.return_value = False
+        with patch.object(self.system, "_load_sound", return_value=object()), patch(
+            "pygame.mixer.find_channel", return_value=channel
+        ):
+            self.system.available = True
+            self.system.update(0.016)
+            self.system.update(0.016)
+            self.assertEqual(channel.play.call_count, 1)
+            component.sound_path = "two.wav"
+            self.system.update(0.016)
+            self.assertEqual(channel.play.call_count, 2)
+        self.system.shutdown()
+
     def test_listener_provider_uses_camera_basis(self):
         class Listener:
             position = Vector3(1, 2, 3)
