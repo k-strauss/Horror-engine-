@@ -26,6 +26,7 @@ class PlayerControllerComponent(Component):
         eye_height: float = 0.68,
         mouse_sensitivity: float = 0.0025,
         field_of_view: float = 75.0,
+        interaction_distance: float = 2.8,
     ) -> None:
         super().__init__()
         self.walk_speed = 4.5
@@ -34,8 +35,10 @@ class PlayerControllerComponent(Component):
         self.eye_height = 0.68
         self.mouse_sensitivity = 0.0025
         self.field_of_view = 75.0
+        self.interaction_distance = 2.8
         self.set_movement(walk_speed, sprint_multiplier, jump_speed)
         self.set_view(eye_height, mouse_sensitivity, field_of_view)
+        self.set_interaction_distance(interaction_distance)
 
     def set_movement(self, walk_speed: float, sprint_multiplier: float, jump_speed: float) -> None:
         walk = _finite(walk_speed, "La vitesse de marche")
@@ -60,6 +63,12 @@ class PlayerControllerComponent(Component):
         if not 40.0 <= fov <= 110.0:
             raise ValueError("Le champ de vision doit être entre 40 et 110 degrés.")
         self.eye_height, self.mouse_sensitivity, self.field_of_view = eye, sensitivity, fov
+
+    def set_interaction_distance(self, value: float) -> None:
+        distance = _finite(value, "La distance d'interaction")
+        if not 0.5 <= distance <= 10.0:
+            raise ValueError("La distance d'interaction doit être entre 0,5 et 10 mètres.")
+        self.interaction_distance = distance
 
 
 class InteractableComponent(Component):
