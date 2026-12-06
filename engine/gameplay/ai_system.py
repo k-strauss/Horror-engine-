@@ -85,8 +85,13 @@ class MonsterAISystem(EngineSystem):
                 ai.last_known_position=player.world_position; self._state(ai,"chase")
             else:
                 heard=self._heard(monster,ai)
-                if heard is not None and ai.state not in ("chase","attack"):
-                    ai.last_known_position=heard; self._state(ai,"suspicion")
+                # Un même bruit reste présent plusieurs frames : ne pas réinitialiser
+                # le timer de suspicion à chaque tick, sinon l'enquête ne progresse jamais.
+                if heard is not None and ai.state not in ("chase", "attack", "search"):
+                    changed = ai.last_known_position is None or (heard - ai.last_known_position).length() > 0.25
+                    ai.last_known_position = heard
+                    if ai.state != "suspicion" or changed:
+                        self._state(ai, "suspicion")
             distance=(player.world_position-monster.world_position).length()
             if ai.state=="attack" and not visible:
                 self._state(ai,"search")
