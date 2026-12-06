@@ -90,7 +90,7 @@ class NavigationGrid:
             if not allow_diagonal:
                 return dx + dz
             diagonal_steps = min(dx, dz)
-            return diagonal_steps * diagonal_cost + max(dx, dz) - diagonal_steps
+            return diagonal_steps * min(diagonal_cost, 2.0) + max(dx, dz) - diagonal_steps
 
         queue = [(heuristic(src), 0.0, src[1], src[0], src)]
         came_from, costs = {}, {src: 0.0}
