@@ -119,7 +119,7 @@ class AudioSystem(EngineSystem):
             ratio = (distance - component.min_distance) / (component.max_distance - component.min_distance)
             attenuation = (1.0 - ratio) ** 2
         pan = max(-1.0, min(1.0, offset.normalized().dot(listener_right))) if distance > 1e-6 else 0.0
-        return base * attenuation * max(0.0, 1.0 - pan), base * attenuation * max(0.0, 1.0 + pan)
+        return base * attenuation * (1.0 - max(0.0, pan)), base * attenuation * (1.0 + min(0.0, pan))
 
     def update(self, delta_time: float) -> None:
         if not self.available:
@@ -195,7 +195,7 @@ class AudioSystem(EngineSystem):
                 distance = offset.length()
                 gain *= 1.0 / (1.0 + 0.12 * distance * distance)
                 pan = max(-1.0, min(1.0, offset.normalized().dot(right))) if distance > 1e-6 else 0.0
-                channel.set_volume(gain * max(0.0, 1-pan), gain * max(0.0, 1+pan))
+                channel.set_volume(gain * (1.0 - max(0.0, pan)), gain * (1.0 + min(0.0, pan)))
             else:
                 channel.set_volume(gain)
             return True
@@ -227,6 +227,11 @@ class AudioSystem(EngineSystem):
 
     def set_master_volume(self, value: float) -> None:
         self.master_volume = self._volume(value, "volume principal")
+        if self.available and self._music_path is not None:
+            pygame.mixer.music.set_volume(self.music_volume * self.master_volume)
+
+    def set_music_volume(self, value: float) -> None:
+        self.music_volume = self._volume(value, "volume musique")
         if self.available and self._music_path is not None:
             pygame.mixer.music.set_volume(self.music_volume * self.master_volume)
 
