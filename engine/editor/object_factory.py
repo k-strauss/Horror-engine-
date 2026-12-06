@@ -95,6 +95,8 @@ def create_editor_object(kind: str, index: int = 1) -> GameObject:
     elif kind == "directional_light":
         obj = GameObject("Lumière directionnelle")
         obj.add_component(DirectionalLightComponent())
+        marker = _part(obj, "Repère lumineux", create_uv_sphere(0.18))
+        marker.get_component(MeshComponent).material.emissive = (0.25, 0.28, 0.4)
     elif kind == "camera":
         obj = GameObject("Caméra (repère visuel)")
         _part(obj, "Boîtier", create_cube(), Vector3.ZERO, Vector3(0.65, 0.42, 0.38))
