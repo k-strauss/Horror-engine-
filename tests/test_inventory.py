@@ -106,6 +106,16 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(inv.used_slots, 1)
         self.assertEqual(inv.count("ammo"), 4)
 
+    def test_direct_limit_assignment_cannot_bypass_invariants(self):
+        inv = InventoryComponent(max_slots=2, stack_limit=3)
+        inv.add_item("ammo", 4)
+        with self.assertRaises(ValueError):
+            inv.max_slots = 1
+        self.assertEqual(inv.max_slots, 2)
+        with self.assertRaises(ValueError):
+            inv.stack_limit = 1
+        self.assertEqual(inv.stack_limit, 3)
+
     def test_inventory_validation_rejects_corrupted_public_state(self):
         inv = InventoryComponent(max_slots=1, stack_limit=2)
         inv.items["bad id"] = 1
