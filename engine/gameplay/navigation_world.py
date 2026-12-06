@@ -280,7 +280,7 @@ class NavigationWorld:
         radius = self.agent_radius + self.cell_size
         for key, route in tuple(self._cache.items()):
             points = (key[0], key[1], *route)
-            if any(item.minimum_x-radius <= point.x <= item.maximum_x+radius and
+            if not route or any(item.minimum_x-radius <= point.x <= item.maximum_x+radius and
                    item.minimum_z-radius <= point.z <= item.maximum_z+radius
                    for point in points):
                 self._cache.pop(key, None)
@@ -339,8 +339,9 @@ class NavigationWorld:
                 if candidate < costs.get(neighbor, math.inf):
                     costs[neighbor] = candidate
                     came[neighbor] = current
-                    heuristic = math.dist((px, bake.heights[neighbor], pz),
-                                          (goal.x, goal.y, goal.z))
+                        heuristic = 0.0 if links else math.dist(
+                    (px, bake.heights[neighbor], pz), (goal.x, goal.y, goal.z)
+                )
                     heapq.heappush(queue, (candidate+heuristic, candidate, neighbor))
         return []
 
