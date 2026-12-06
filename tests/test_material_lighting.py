@@ -34,6 +34,14 @@ class MaterialTests(unittest.TestCase):
 
 
 class LightComponentTests(unittest.TestCase):
+    def test_renderer_environment_defaults_are_configured(self):
+        renderer = MeshRenderer()
+        self.assertTrue(renderer.environment_enabled)
+        self.assertEqual(renderer.environment_intensity, 0.35)
+        self.assertEqual(renderer.environment_resolution, 64)
+        self.assertEqual(renderer.environment_texture, 0)
+        self.assertIsNone(renderer.environment_path)
+
     def test_vertex_buffer_contains_position_normal_and_uv(self):
         mesh = create_cube()
         packed = MeshRenderer._vertex_data(mesh)
