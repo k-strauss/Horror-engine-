@@ -14,7 +14,8 @@ Permettre de construire rapidement une scène depuis le panneau Hiérarchie, san
 | Sol | Plan horizontal de grande taille |
 | Mur | Volume rectangulaire vertical |
 | Porte | Prefab composé de montants, traverse, panneau et poignée |
-| Lumière | Repère visuel composé d'un support, d'une ampoule et de rayons |
+| Lumière ponctuelle | Source lumineuse réelle avec support, ampoule et rayons visuels ; couleur, intensité et portée configurables |
+| Lumière directionnelle | Source lumineuse globale configurable, avec repère visuel émissif |
 | Caméra | Repère visuel composé d'un boîtier, d'un objectif et d'un viseur |
 | Monstre | Prototype humanoïde composé d'un torse, d'une tête, des yeux, des bras et des jambes |
 
@@ -44,7 +45,7 @@ scene.add_object(create_editor_object("monster", index=2))
 SceneSerializer.save(scene, "projects/niveau_horreur.json")
 ```
 
-Types acceptés : `cube`, `sphere`, `cylinder`, `floor`, `wall`, `door`, `light`, `camera`, `monster`. Un type inconnu ou un index invalide déclenche une erreur explicite.
+Types acceptés : `cube`, `sphere`, `cylinder`, `floor`, `wall`, `door`, `light`, `directional_light`, `camera`, `monster`. Un type inconnu ou un index invalide déclenche une erreur explicite.
 
 ## Détails techniques
 
@@ -58,11 +59,11 @@ La création ne dépend pas d'un contexte OpenGL : les maillages sont construits
 
 ## Limites connues et prochaines étapes
 
-- **Lumière** et **Caméra** sont actuellement des repères géométriques. Ils ne pilotent pas encore l'éclairage ni une caméra de jeu.
+- Les deux types de **Lumière** possèdent désormais des composants fonctionnels depuis l'étape 12. La **Caméra** reste un repère géométrique sans caméra de jeu.
 - **Monstre** est un mannequin de blocage : aucun squelette, animation, matériau spécial, comportement ou intelligence artificielle.
-- Les matériaux, textures, collisions, portes interactives et composants de lumière/caméra seront ajoutés dans les étapes dédiées.
+- Les matériaux, textures et lumières sont ajoutés à l'étape 12. Les collisions, portes interactives et caméra de jeu restent à développer.
 - Le picking reste basé sur les boîtes englobantes ; les pièces d'un prefab se sélectionnent individuellement depuis la vue ou la hiérarchie.
-- Le renderer actuel applique encore un éclairage directionnel simple et uniforme.
+- Le renderer utilise maintenant un PBR direct simplifié ; les ombres et l'éclairage indirect restent à développer.
 
 ## Vérification
 
