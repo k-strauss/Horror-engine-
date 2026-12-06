@@ -227,6 +227,11 @@ class NavigationWorld:
                     side_a, side_b = _Node(node.x + dx, node.z, node.layer), _Node(node.x, node.z + dz, node.layer)
                     if side_a not in nodes or side_b not in nodes:
                         continue
+                    side_a_pos = ((side_a.x+.5)*self.cell_size, (side_a.z+.5)*self.cell_size)
+                    side_b_pos = ((side_b.x+.5)*self.cell_size, (side_b.z+.5)*self.cell_size)
+                    if (self._blocked(*side_a_pos, max(heights[node], heights[side_a]), obstacles) or
+                        self._blocked(*side_b_pos, max(heights[node], heights[side_b]), obstacles)):
+                        continue
                 adjacency[node].append((neighbor, distance + height_delta))
         return _Bake(tuple(surfaces), obstacles, frozenset(nodes), heights, regions,
                      {key: tuple(value) for key, value in adjacency.items()}, tuple(links))
@@ -344,8 +349,8 @@ class NavigationWorld:
                     costs[neighbor] = candidate
                     came[neighbor] = current
                     heuristic = 0.0 if links else math.dist(
-                    (px, bake.heights[neighbor], pz), (goal.x, goal.y, goal.z)
-                )
+                        (px, bake.heights[neighbor], pz), (goal.x, goal.y, goal.z)
+                    )
                     heapq.heappush(queue, (candidate+heuristic, candidate, neighbor))
         return []
 
