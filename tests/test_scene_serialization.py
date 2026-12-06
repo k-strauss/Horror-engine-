@@ -54,9 +54,9 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(obj)
         data = SceneSerializer.to_dict(scene)
         component = data["scene"]["objects"][0]["components"][0]
-        self.assertEqual(component["asset_guid"], "a" * 36)
+        self.assertEqual(component["asset_guid"], "00000000-0000-0000-0000-000000000001")
         restored = SceneSerializer.from_dict(data)
-        self.assertEqual(restored.find_by_name("Mur")[0].get_component(MeshComponent).asset_guid, "a" * 36)
+        self.assertEqual(restored.find_by_name("Mur")[0].get_component(MeshComponent).asset_guid, "00000000-0000-0000-0000-000000000001")
         component["asset_guid"] = "../outside"
         with self.assertRaises(ValueError):
             SceneSerializer.from_dict(data)
@@ -222,7 +222,7 @@ class SceneSerializationTests(unittest.TestCase):
         ))
         scene.add_object(crate)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Caisse")[0]
         collider = result.get_component(BoxColliderComponent)
@@ -268,7 +268,7 @@ class SceneSerializationTests(unittest.TestCase):
         scene.add_object(door)
 
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         restored_player = restored.find_by_name("Joueur")[0].get_component(PlayerControllerComponent)
         self.assertEqual(restored_player.walk_speed, 6.0)
@@ -290,7 +290,7 @@ class SceneSerializationTests(unittest.TestCase):
         monster.add_component(HealthComponent(150.0, 120.0))
         scene.add_object(monster)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         result = restored.find_by_name("Monstre")[0]
         ai = result.get_component(MonsterAIComponent)
@@ -322,7 +322,7 @@ class SceneSerializationTests(unittest.TestCase):
         door.add_component(LockedDoorComponent("cle_labo", consume_key=True))
         scene.add_object(door)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         restored = SceneSerializer.from_dict(data)
         self.assertEqual(restored.find_by_name("Joueur")[0].get_component(InventoryComponent).count("cle_labo"), 2)
         self.assertEqual(restored.find_by_name("Clé")[0].get_component(ItemPickupComponent).quantity, 3)
