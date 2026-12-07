@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from uuid import UUID
 
 
 @dataclass(slots=True)
@@ -15,12 +16,20 @@ class Material:
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
     texture_path: str | None = None
     uv_tiling: tuple[float, float] = (1.0, 1.0)
+    texture_guid: str | None = None
 
     def __post_init__(self) -> None:
         self.base_color = self._color(self.base_color, "couleur de base")
         self.emissive = self._color(self.emissive, "émission", maximum=100.0)
         self.metallic = self._factor(self.metallic, "métallique", 0.0, 1.0)
         self.roughness = self._factor(self.roughness, "rugosité", 0.04, 1.0)
+        if self.texture_guid is not None:
+            if not isinstance(self.texture_guid, str):
+                raise ValueError("Le GUID de texture doit être une chaîne UUID ou None.")
+            try:
+                self.texture_guid = str(UUID(self.texture_guid))
+            except (ValueError, AttributeError) as error:
+                raise ValueError("Le GUID de texture doit être un UUID valide.") from error
         if self.texture_path is not None:
             if not isinstance(self.texture_path, str) or not self.texture_path.strip():
                 raise ValueError("Le chemin de texture doit être une chaîne non vide ou None.")
