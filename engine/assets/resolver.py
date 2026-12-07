@@ -9,6 +9,8 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
+from engine.scene.audio import AudioSourceComponent
+
 
 @dataclass(frozen=True, slots=True)
 class AssetResolutionReport:
@@ -62,23 +64,48 @@ class AssetResolver:
         unresolved: list[str] = []
         for obj in scene.iter_objects():
             for component in obj.components:
-                if not isinstance(component, MeshComponent) or component.asset_guid is None:
-                    continue
-                try:
-                    primitives = self._load_model(component.asset_guid)
-                    if component.source_mesh_index is None:
-                        if len(primitives) != 1:
-                            raise ValueError("Référence sans index ambiguë : le modèle contient plusieurs primitives.")
-                        primitive = next(iter(primitives.values()))
-                    else:
-                        key = (component.source_mesh_index, component.primitive_index)
-                        primitive = primitives.get(key)
-                        if primitive is None:
-                            raise KeyError(f"Primitive source introuvable : {key}")
-                    component.mesh = primitive.mesh
-                    resolved += 1
-                except (OSError, KeyError, TypeError, ValueError) as error:
-                    unresolved.append(f"{obj.name}: {error}")
+                if isinstance(component, MeshComponent) and component.asset_guid is not None:
+                    try:
+                        primitives = self._load_model(component.asset_guid)
+                        if component.source_mesh_index is None:
+                            if len(primitives) != 1:
+                                raise ValueError("Référence sans index ambiguë : le modèle contient plusieurs primitives.")
+                            primitive = next(iter(primitives.values()))
+                        else:
+                            key = (component.source_mesh_index, component.primitive_index)
+                            primitive = primitives.get(key)
+                            if primitive is None:
+                                raise KeyError(f"Primitive source introuvable : {key}")
+                        component.mesh = primitive.mesh
+                        resolved += 1
+                    except (OSError, KeyError, TypeError, ValueError) as error:
+                        unresolved.append(f"{obj.name} (maillage): {error}")
+                material = getattr(component, "material", None)
+                texture_guid = getattr(material, "texture_guid", None)
+                if texture_guid is not None:
+                    try:
+                        record = self.database.get(texture_guid)
+                        if record is None or record.kind != "texture":
+                            raise KeyError(f"GUID texture introuvable ou de type incorrect : {texture_guid}")
+                        if Path(record.path).suffix.lower() not in (".png", ".jpg", ".jpeg", ".tga", ".bmp", ".webp"):
+                            raise ValueError(f"Format de texture non pris en charge : {record.path}")
+                        material.texture_path = record.path
+                        resolved += 1
+                    except (OSError, KeyError, TypeError, ValueError) as error:
+                        unresolved.append(f"{obj.name} (texture): {error}")
+                sound_guid = getattr(component, "sound_guid", None)
+                if sound_guid is not None:
+                    try:
+                        record = self.database.get(sound_guid)
+                        if record is None or record.kind != "audio":
+                            raise KeyError(f"GUID audio introuvable ou de type incorrect : {sound_guid}")
+                        if Path(record.path).suffix.lower() not in (".wav", ".ogg", ".mp3", ".flac"):
+                            raise ValueError(f"Format audio non pris en charge : {record.path}")
+                        if isinstance(component, AudioSourceComponent):
+                            component.sound_path = record.path
+                        resolved += 1
+                    except (OSError, KeyError, TypeError, ValueError) as error:
+                        unresolved.append(f"{obj.name} (audio): {error}")
         return AssetResolutionReport(resolved, tuple(unresolved))
 
     def invalidate(self, guid: str | None = None) -> None:
