@@ -5,6 +5,7 @@ import unittest
 
 from engine.project import ProjectManager
 from engine.runtime import GameRuntime, RuntimeState
+from engine.runtime.system import RuntimeSystem
 from engine.scene import GameObject, Scene
 from engine.scene.serialization import SceneSerializer
 
@@ -43,6 +44,36 @@ class RuntimeTests(unittest.TestCase):
             runtime.shutdown()
             runtime.shutdown()
             self.assertEqual(runtime.state, RuntimeState.STOPPED)
+
+    def test_runtime_systems_receive_fixed_and_frame_updates(self):
+        class ProbeSystem(RuntimeSystem):
+            name = "probe"
+            def __init__(self):
+                self.events = []
+            def initialize(self, runtime):
+                self.events.append("initialize")
+            def start(self):
+                self.events.append("start")
+            def fixed_update(self, delta_time):
+                self.events.append(("fixed", delta_time))
+            def update(self, frame_delta):
+                self.events.append(("update", frame_delta))
+            def stop(self):
+                self.events.append("stop")
+            def shutdown(self):
+                self.events.append("shutdown")
+
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = GameRuntime(self.make_project(Path(directory)))
+            probe = ProbeSystem()
+            runtime.register_system(probe)
+            runtime.initialize()
+            runtime.start()
+            runtime.step(1 / 30)
+            runtime.shutdown()
+            self.assertEqual(probe.events[0:2], ["initialize", "start"])
+            self.assertEqual(sum(1 for item in probe.events if isinstance(item, tuple) and item[0] == "fixed"), 2)
+            self.assertEqual(probe.events[-2:], ["stop", "shutdown"])
 
     def test_fixed_step_caps_delta_and_limits_substeps(self):
         with tempfile.TemporaryDirectory() as directory:
