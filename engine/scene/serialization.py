@@ -24,7 +24,7 @@ from engine.gameplay.navigation_world import NavigationSurfaceComponent, Navigat
 from engine.gameplay.horror import HorrorLightFlickerComponent
 
 _FORMAT = "horror_engine_scene"
-_VERSION = 9
+_VERSION = 10
 _MAX_FILE_BYTES = 50 * 1024 * 1024
 _MAX_OBJECTS = 10000
 _MAX_VERTICES_PER_MESH = 2_000_000
@@ -34,8 +34,8 @@ _MAX_DEPTH = 256
 class SceneSerializer:
     """Sérialise les scènes et les maillages sans dépendre d'un contexte OpenGL.
 
-    Version 9 ajoute les composants de scintillement horrifique ; version 8 ajoute les surfaces, obstacles et liens de navigation ; version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
-    maillages, matériaux PBR et lumières. Les versions 1 à 8 restent prises en charge.
+    Version 10 ajoute les GUID de textures et de sons ; version 9 ajoute les composants de scintillement horrifique ; version 8 ajoute les surfaces, obstacles et liens de navigation ; version 7 ajoute l'inventaire, les objets ramassables et les portes verrouillées ; version 6 ajoute la santé et l'IA des monstres ; version 5 ajoute le contrôleur joueur et les objets interactifs ; la version 4 ajoute les composants physiques ; la version 3 ajoute les sources audio aux identifiants, transformations, hiérarchies,
+    maillages, matériaux PBR et lumières. Les versions 1 à 9 restent prises en charge.
     Les composants inconnus sont refusés explicitement pour éviter toute perte silencieuse.
     """
 
@@ -83,6 +83,7 @@ class SceneSerializer:
                         "roughness": component.material.roughness,
                         "emissive": list(component.material.emissive),
                         "texture_path": component.material.texture_path,
+                        "texture_guid": component.material.texture_guid,
                         "uv_tiling": list(component.material.uv_tiling),
                     },
                 })
@@ -115,6 +116,7 @@ class SceneSerializer:
                     "type": "AudioSourceComponent",
                     "enabled": bool(component.enabled),
                     "sound_path": component.sound_path,
+                    "sound_guid": component.sound_guid,
                     "volume": component.volume,
                     "loop": component.loop,
                     "spatial": component.spatial,
@@ -363,6 +365,7 @@ class SceneSerializer:
                     tuple(cls._number(v, "émission matériau") for v in emissive),
                     texture_path,
                     tuple(cls._number(v, "tiling UV") for v in uv_tiling),
+                    material_raw.get("texture_guid") if version >= 10 else None,
                 )
                 asset_guid = component_raw.get("asset_guid")
                 if asset_guid is not None:
@@ -406,6 +409,7 @@ class SceneSerializer:
                     bus=component_raw.get("bus", "SFX"),
                     echo_amount=cls._number(component_raw.get("echo_amount", 0.0), "quantité d'écho"),
                     echo_delay_ms=component_raw.get("echo_delay_ms", 180),
+                    sound_guid=component_raw.get("sound_guid") if version >= 10 else None,
                 )
             elif component_type == "BoxColliderComponent" and version >= 4:
                 trigger = component_raw.get("is_trigger", False)
@@ -540,7 +544,7 @@ class SceneSerializer:
         if root.get("format") != _FORMAT:
             raise ValueError("Ce fichier n'est pas un fichier de scène HORROR ENGINE.")
         version = root.get("version")
-        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, 7, 8, _VERSION):
+        if not isinstance(version, int) or isinstance(version, bool) or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, _VERSION):
             raise ValueError(f"Version de scène non prise en charge : {version!r}")
         scene_data = cls._require_mapping(root.get("scene"), "scene")
         scene_id, name = scene_data.get("id"), scene_data.get("name")
