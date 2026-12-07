@@ -12,6 +12,8 @@ class RuntimeSystemManager:
         self._systems: list[RuntimeSystem] = []
         self._initialized: list[RuntimeSystem] = []
         self._started: list[RuntimeSystem] = []
+        self._initialization_complete = False
+        self._start_complete = False
 
     @property
     def systems(self) -> tuple[RuntimeSystem, ...]:
@@ -19,14 +21,14 @@ class RuntimeSystemManager:
 
     @property
     def initialized(self) -> bool:
-        return bool(self._initialized)
+        return self._initialization_complete
 
     @property
     def started(self) -> bool:
-        return bool(self._started)
+        return self._start_complete
 
     def register(self, system: RuntimeSystem) -> None:
-        if self._initialized or self._started:
+        if self._initialization_complete or self._start_complete:
             raise RuntimeError("Les systèmes Runtime doivent être enregistrés avant initialize().")
         if not isinstance(system, RuntimeSystem):
             raise TypeError("Un système Runtime doit hériter de RuntimeSystem.")
@@ -38,25 +40,27 @@ class RuntimeSystemManager:
         self._systems.sort(key=lambda item: (item.priority, item.name))
 
     def initialize(self, runtime) -> None:
-        if self._initialized:
+        if self._initialization_complete:
             return
         try:
             for system in self._systems:
                 system.initialize(runtime)
                 self._initialized.append(system)
+            self._initialization_complete = True
         except Exception:
             self.shutdown()
             raise
 
     def start(self) -> None:
-        if self._started:
+        if self._start_complete:
             return
-        if len(self._initialized) != len(self._systems):
+        if not self._initialization_complete or len(self._initialized) != len(self._systems):
             raise RuntimeError("Les systèmes Runtime ne sont pas tous initialisés.")
         try:
             for system in self._initialized:
                 system.start()
                 self._started.append(system)
+            self._start_complete = True
         except Exception:
             self.shutdown()
             raise
@@ -78,6 +82,7 @@ class RuntimeSystemManager:
                 LOGGER.exception("Erreur à l'arrêt du système Runtime %s.", system.name)
                 first_error = first_error or error
         self._started.clear()
+        self._start_complete = False
         for system in reversed(self._initialized):
             try:
                 system.shutdown()
@@ -85,5 +90,6 @@ class RuntimeSystemManager:
                 LOGGER.exception("Erreur de libération du système Runtime %s.", system.name)
                 first_error = first_error or error
         self._initialized.clear()
+        self._initialization_complete = False
         if first_error is not None:
             raise first_error
