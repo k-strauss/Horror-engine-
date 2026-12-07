@@ -44,8 +44,10 @@ class RuntimeSystemManager:
             return
         try:
             for system in self._systems:
-                system.initialize(runtime)
+                # Inscrire avant l'appel : initialize() peut acquérir des ressources
+                # puis échouer, et le rollback doit aussi libérer ce système.
                 self._initialized.append(system)
+                system.initialize(runtime)
             self._initialization_complete = True
         except Exception:
             self.shutdown()
@@ -58,8 +60,9 @@ class RuntimeSystemManager:
             raise RuntimeError("Les systèmes Runtime ne sont pas tous initialisés.")
         try:
             for system in self._initialized:
-                system.start()
+                # Même règle pour start() : stop() doit tolérer un démarrage partiel.
                 self._started.append(system)
+                system.start()
             self._start_complete = True
         except Exception:
             self.shutdown()
