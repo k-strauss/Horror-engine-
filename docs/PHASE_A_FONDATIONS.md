@@ -11,8 +11,9 @@
 - [x] Validation stricte des métadonnées de la base d'assets.
 - [x] Conservation d'un GUID d'asset lors d'un déplacement/renommage si la correspondance par taille + SHA-256 est unique.
 - [x] Tests de régression ajoutés pour ces cas.
-- [x] Graphe de dépendances d'assets JSON/GUID avec références manquantes et détection de cycles (première version).
-- [ ] Références GUID généralisées à tous les composants de scène (GUID de mesh existant ; audio/texture encore en chemins).
+- [x] Graphe de dépendances d'assets JSON/GUID avec références manquantes et détection de cycles (DFS itératif, auto-références incluses).
+- [x] Références GUID optionnelles pour maillages, textures PBR et sources audio ; résolution GUID→chemin à l'ouverture du Runtime.
+- [ ] Références GUID généralisées à tous les types d'assets et composants (polices, environnements, matériaux autonomes, scripts, scènes et dépendances binaires restent à intégrer).
 - [ ] Autosave, récupération après crash et migrations de scènes explicites par version.
 - [ ] Mesures de performance de référence complètes (CPU, mémoire, rendu et GPU).
 - [ ] Scènes de benchmark représentatives versionnées dans le dépôt.
@@ -91,7 +92,7 @@ Chaque étape devra être idempotente ou refuser explicitement un état invalide
 | Donnée | Format actuel | Règle |
 |---|---|---|
 | Projet | JSON dans `project.horror`, v2 | ID UUID persistant, version entière, settings objet |
-| Scène | JSON `horror_engine_scene`, v9 | Versions 1 à 9 acceptées par le chargeur actuel |
+| Scène | JSON `horror_engine_scene`, v10 | Versions 1 à 10 acceptées ; v10 ajoute les GUID texture/audio, les versions précédentes restent lisibles |
 | Base assets | JSON `.horror_assets.json`, v1 | GUID, chemin relatif, type, taille, SHA-256, mtime |
 | Package projet | ZIP avec manifeste et hashes | Archive de données uniquement, pas un runtime |
 
@@ -150,4 +151,4 @@ Ne pas déclarer l'étape A « validée » avant que ces critères et la CI soie
 
 ## 8. Prochaine étape
 
-Le Runtime headless initial est maintenant disponible dans `engine/runtime` (voir `docs/PHASE_B_RUNTIME.md`). La séparation complète de tous les systèmes et des dépendances de rendu reste à poursuivre.
+Le Runtime headless initial est maintenant disponible dans `engine/runtime` (voir `docs/PHASE_B_RUNTIME.md`). Les GUID texture/audio sont sérialisés et résolus automatiquement. Les critères non cochés ci-dessus restent des conditions de clôture de A.
