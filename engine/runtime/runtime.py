@@ -130,8 +130,12 @@ class GameRuntime:
             raise RuntimeError(f"Démarrage impossible depuis l'état {self.state.name}.")
         if self.scene is None:
             raise RuntimeError("Le runtime ne peut démarrer sans scène.")
-        self.systems.start()
-        self.state = RuntimeState.RUNNING
+        try:
+            self.systems.start()
+            self.state = RuntimeState.RUNNING
+        except Exception:
+            self.state = RuntimeState.FAILED
+            raise
 
     def step(self, frame_delta: float) -> int:
         """Avance un frame ; retourne le nombre de pas fixes exécutés."""
