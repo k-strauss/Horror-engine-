@@ -4,6 +4,10 @@ import tempfile
 import unittest
 
 from engine.project import ProjectManager
+from engine.assets import AssetDatabase
+from engine.material import Material
+from engine.geometry import MeshComponent, create_cube
+from engine.scene import AudioSourceComponent
 from engine.runtime import GameRuntime, RuntimeState
 from engine.runtime.system import RuntimeSystem
 from engine.scene import GameObject, Scene
@@ -44,6 +48,44 @@ class RuntimeTests(unittest.TestCase):
             runtime.shutdown()
             runtime.shutdown()
             self.assertEqual(runtime.state, RuntimeState.STOPPED)
+
+    def test_runtime_resolves_scene_texture_and_audio_guid_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = ProjectManager.create(Path(directory), "ResourceRuntime")
+            texture_dir = project.resolve("Assets/Textures")
+            audio_dir = project.resolve("Assets/Audio")
+            texture_dir.mkdir(parents=True)
+            audio_dir.mkdir(parents=True)
+            (texture_dir / "wall.png").write_bytes(b"texture")
+            (audio_dir / "wind.wav").write_bytes(b"audio")
+            database = AssetDatabase(project.root)
+            records = database.scan()
+            texture = next(item for item in records if item.kind == "texture")
+            audio = next(item for item in records if item.kind == "audio")
+
+            scene = Scene("Crypte")
+            wall = GameObject("Mur")
+            wall.add_component(MeshComponent(
+                create_cube(), Material(texture_guid=texture.guid)
+            ))
+            wall.add_component(AudioSourceComponent(sound_guid=audio.guid))
+            scene.add_object(wall)
+            SceneSerializer.save(scene, project.resolve(project.default_scene))
+
+            runtime = GameRuntime(project)
+            runtime.initialize()
+            self.assertEqual(runtime.asset_resolution_report.resolved, 2)
+            self.assertFalse(runtime.asset_resolution_report.unresolved)
+            restored = runtime.scene.find_by_name("Mur")[0]
+            self.assertEqual(
+                restored.get_component(MeshComponent).material.texture_path,
+                "Assets/Textures/wall.png",
+            )
+            self.assertEqual(
+                restored.get_component(AudioSourceComponent).sound_path,
+                "Assets/Audio/wind.wav",
+            )
+            runtime.shutdown()
 
     def test_runtime_systems_receive_fixed_and_frame_updates(self):
         class ProbeSystem(RuntimeSystem):
