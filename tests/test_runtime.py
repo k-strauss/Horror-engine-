@@ -108,6 +108,36 @@ class RuntimeTests(unittest.TestCase):
                 runtime.initialize()
             self.assertEqual(runtime.state, RuntimeState.FAILED)
 
+    def test_versioned_save_game_round_trip_and_project_isolation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project_path = self.make_project(Path(directory))
+            runtime = GameRuntime(project_path)
+            runtime.initialize()
+            self.assertEqual(runtime.scene.name, "Niveau test")
+            runtime.scene.name = "Niveau sauvegardé"
+            save_path = runtime.save_game("slot_01")
+            self.assertTrue(save_path.is_file())
+            runtime.scene.name = "Scène modifiée"
+            restored = runtime.load_game("slot_01")
+            self.assertEqual(restored.name, "Niveau sauvegardé")
+            runtime.shutdown()
+
+            other_root = Path(directory) / "Other"
+            other = ProjectManager.create(other_root, "OtherProject")
+            other_runtime = GameRuntime(other)
+            with self.assertRaises(FileNotFoundError):
+                other_runtime.load_game("slot_01")
+            other_runtime.shutdown()
+
+    def test_save_game_rejects_unsafe_slot_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = GameRuntime(self.make_project(Path(directory)))
+            runtime.initialize()
+            for slot in ("../escape", "", "contains spaces", "x" * 49):
+                with self.assertRaises(ValueError):
+                    runtime.save_game(slot)
+            runtime.shutdown()
+
     def test_zero_frame_run_shuts_down_without_advancing(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = GameRuntime(self.make_project(Path(directory)))
