@@ -1,4 +1,5 @@
 """Tests de la base d'assets sans initialisation graphique."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
