@@ -55,7 +55,13 @@ Cette livraison est un **runtime headless minimal**, pas encore un lanceur de je
 
 ## Validation CI de référence
 
-La CI de référence précédente validait 284 tests Python (1 ignoré), le noyau C++20 et 8 tests pybind11. Les nouveaux changements de cette révision doivent encore repasser la CI avant d'être considérés comme validés.
+Révision de code validée : `2ce1ad67b6bd27e5a28330c841e8a6a141953b0c`.
+- Suite Python : **294 tests réussis, 1 ignoré**.
+- Noyau C++20 : compilation réussie, **100 % des tests CTest**.
+- Extension pybind11 : compilation réussie, **8 tests réussis**.
+- Environnement : GitHub Actions Linux ; pas de validation Windows/GPU matériel.
+
+Rapport : https://github.com/k-strauss/Horror-engine-/actions/runs/47822762181
 
 ## Commandes
 
