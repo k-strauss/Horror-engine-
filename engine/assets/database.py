@@ -94,9 +94,12 @@ class AssetDatabase:
                 raise ValueError("Entrée d'asset invalide.")
             try:
                 record = AssetRecord(**item)
-                UUID(record.guid)
+                if str(UUID(record.guid)) != record.guid:
+                    raise ValueError("GUID non canonique.")
+                if not isinstance(record.path, str):
+                    raise ValueError("Chemin d'asset invalide.")
                 relative = PurePosixPath(record.path)
-                if (not record.path or relative.is_absolute()
+                if (not record.path or relative.as_posix() != record.path or relative.is_absolute()
                         or any(part in ("", ".", "..") for part in relative.parts)
                         or "\\" in record.path):
                     raise ValueError("Chemin d'asset non canonique.")
