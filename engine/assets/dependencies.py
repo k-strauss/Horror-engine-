@@ -67,7 +67,7 @@ class AssetDependencyGraph:
                     target = next((by_path[item] for item in candidates if item in by_path), None)
                 if target is None:
                     missing.append(DependencyIssue(source.guid, key, value, "référence introuvable"))
-                elif target.guid != source.guid:
+                else:
                     edges.add((source.guid, target.guid))
 
         for record in self.database.records:
