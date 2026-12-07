@@ -110,8 +110,8 @@ class AssetDependencyGraph:
                     # Canonicalise la rotation afin d'éviter les doublons.
                     ring = cycle[:-1]
                     if ring:
-                        rotations = [tuple(ring[index:] + ring[:index]) for index in range(len(ring))]
-                        canonical = min(rotations)
+                        pivot = ring.index(min(ring))
+                        canonical = tuple(ring[pivot:] + ring[:pivot])
                         cycles.add(canonical + (canonical[0],))
                 elif child not in visited:
                     active_index[child] = len(path)
