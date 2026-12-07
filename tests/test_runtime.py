@@ -141,6 +141,22 @@ class RuntimeTests(unittest.TestCase):
                     runtime.save_game(slot)
             runtime.shutdown()
 
+    def test_run_cleans_up_callbacks_when_system_start_fails(self):
+        class FailingSystem(RuntimeSystem):
+            name = "failing"
+            def start(self):
+                raise RuntimeError("startup failure")
+
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = GameRuntime(self.make_project(Path(directory)))
+            events = []
+            runtime.register_system(FailingSystem())
+            runtime.add_shutdown_callback(lambda: events.append("shutdown callback"))
+            with self.assertRaisesRegex(RuntimeError, "startup failure"):
+                runtime.run(max_frames=1)
+            self.assertEqual(events, ["shutdown callback"])
+            self.assertEqual(runtime.state, RuntimeState.STOPPED)
+
     def test_zero_frame_run_shuts_down_without_advancing(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = GameRuntime(self.make_project(Path(directory)))
