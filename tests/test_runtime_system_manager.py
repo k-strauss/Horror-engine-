@@ -33,6 +33,8 @@ class RecordingSystem(RuntimeSystem):
 
     def shutdown(self):
         self.events.append(f"shutdown:{self.name}")
+        if self.fail == "shutdown":
+            raise RuntimeError(f"cleanup:{self.name}")
 
 
 class RuntimeSystemManagerTests(unittest.TestCase):
@@ -73,6 +75,15 @@ class RuntimeSystemManagerTests(unittest.TestCase):
         self.assertEqual(events[-4:], ["stop:bad", "stop:ok", "shutdown:bad", "shutdown:ok"])
         self.assertFalse(manager.initialized)
         self.assertFalse(manager.started)
+
+    def test_rollback_cleanup_error_does_not_mask_initialization_error(self):
+        manager = RuntimeSystemManager()
+        events = []
+        manager.register(RecordingSystem("broken", 0, events, fail="initialize"))
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            manager.initialize(object())
+        self.assertIn("shutdown:broken", events)
+        self.assertFalse(manager.initialized)
 
     def test_empty_manager_locks_registration_after_initialize(self):
         manager = RuntimeSystemManager()
