@@ -1,19 +1,37 @@
-"""API publique du système de scènes de HORROR ENGINE."""
-from .component import Component
-from .game_object import GameObject
-from .scene import Scene
-from .scene_system import SceneSystem
-from .lights import DirectionalLightComponent, PointLightComponent
-from .audio import AudioSourceComponent
-from engine.physics import BoxColliderComponent, RigidBodyComponent
-from engine.gameplay.components import InteractableComponent, PlayerControllerComponent
-from engine.gameplay.inventory import InventoryComponent, ItemPickupComponent, LockedDoorComponent
+"""API publique légère du système de scènes.
 
-def __getattr__(name):
-    if name == "SceneSerializer":
-        from .serialization import SceneSerializer
-        return SceneSerializer
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+Les composants spécialisés sont chargés à la demande afin que le Runtime headless
+puisse importer la hiérarchie de scène sans initialiser les dépendances de l'éditeur.
+"""
+from importlib import import_module
+
+_EXPORTS = {
+    "Component": (".component", "Component"),
+    "GameObject": (".game_object", "GameObject"),
+    "Scene": (".scene", "Scene"),
+    "SceneSystem": (".scene_system", "SceneSystem"),
+    "DirectionalLightComponent": (".lights", "DirectionalLightComponent"),
+    "PointLightComponent": (".lights", "PointLightComponent"),
+    "AudioSourceComponent": (".audio", "AudioSourceComponent"),
+    "BoxColliderComponent": ("engine.physics", "BoxColliderComponent"),
+    "RigidBodyComponent": ("engine.physics", "RigidBodyComponent"),
+    "InteractableComponent": ("engine.gameplay.components", "InteractableComponent"),
+    "PlayerControllerComponent": ("engine.gameplay.components", "PlayerControllerComponent"),
+    "InventoryComponent": ("engine.gameplay.inventory", "InventoryComponent"),
+    "ItemPickupComponent": ("engine.gameplay.inventory", "ItemPickupComponent"),
+    "LockedDoorComponent": ("engine.gameplay.inventory", "LockedDoorComponent"),
+    "SceneSerializer": (".serialization", "SceneSerializer"),
+}
+
+__all__ = list(_EXPORTS)
 
 
-__all__ = ["InteractableComponent", "PlayerControllerComponent", "InventoryComponent", "ItemPickupComponent", "LockedDoorComponent", "BoxColliderComponent", "RigidBodyComponent", "AudioSourceComponent", "Component", "DirectionalLightComponent", "GameObject", "PointLightComponent", "Scene", "SceneSerializer", "SceneSystem"]
+def __getattr__(name: str):
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attribute = target
+    module = import_module(module_name, __name__) if module_name.startswith(".") else import_module(module_name)
+    value = getattr(module, attribute)
+    globals()[name] = value
+    return value
