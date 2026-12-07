@@ -14,7 +14,6 @@ from typing import Callable
 
 from engine.project import EngineProject, ProjectManager
 from engine.scene import Scene
-from engine.scene.serialization import SceneSerializer
 
 
 class RuntimeState(Enum):
@@ -105,6 +104,7 @@ class GameRuntime:
         path = self.project.resolve(relative_path)
         if not path.is_file():
             raise FileNotFoundError(f"Scène du projet introuvable : {path}")
+        from engine.scene.serialization import SceneSerializer
         loaded = SceneSerializer.load(path)
         self.scene = loaded
         return loaded
@@ -113,6 +113,7 @@ class GameRuntime:
         if self.scene is None:
             raise RuntimeError("Aucune scène n'est chargée.")
         destination = self.project.resolve(relative_path or self.project.default_scene)
+        from engine.scene.serialization import SceneSerializer
         return SceneSerializer.save(self.scene, destination)
 
     def start(self) -> None:
