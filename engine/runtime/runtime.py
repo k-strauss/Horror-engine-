@@ -14,6 +14,8 @@ from typing import Callable
 
 from engine.project import EngineProject, ProjectManager
 from engine.scene import Scene
+from .system import RuntimeSystem
+from .system_manager import RuntimeSystemManager
 
 
 class RuntimeState(Enum):
@@ -56,6 +58,7 @@ class GameRuntime:
         self.max_substeps = max_substeps
         self.state = RuntimeState.CREATED
         self.scene: Scene | None = None
+        self.systems = RuntimeSystemManager()
         self._accumulator = 0.0
         self._frame_count = 0
         self._simulation_steps = 0
@@ -63,6 +66,9 @@ class GameRuntime:
         self._dropped_time = 0.0
         self._update_callbacks: list[Callable[[float], None]] = []
         self._shutdown_callbacks: list[Callable[[], None]] = []
+
+    def register_system(self, system: RuntimeSystem) -> None:
+        self.systems.register(system)
 
     @property
     def stats(self) -> RuntimeStats:
@@ -93,6 +99,7 @@ class GameRuntime:
         try:
             if load_default_scene:
                 self.load_scene(self.project.default_scene)
+            self.systems.initialize(self)
             self.state = RuntimeState.INITIALIZED
         except Exception:
             self.state = RuntimeState.FAILED
@@ -123,6 +130,7 @@ class GameRuntime:
             raise RuntimeError(f"Démarrage impossible depuis l'état {self.state.name}.")
         if self.scene is None:
             raise RuntimeError("Le runtime ne peut démarrer sans scène.")
+        self.systems.start()
         self.state = RuntimeState.RUNNING
 
     def step(self, frame_delta: float) -> int:
@@ -141,6 +149,7 @@ class GameRuntime:
             while self._accumulator + 1e-12 >= self.fixed_delta and steps < self.max_substeps:
                 assert self.scene is not None
                 self.scene.update(self.fixed_delta)
+                self.systems.fixed_update(self.fixed_delta)
                 for callback in tuple(self._update_callbacks):
                     callback(self.fixed_delta)
                 self._accumulator -= self.fixed_delta
@@ -151,6 +160,7 @@ class GameRuntime:
                 retained = math.fmod(self._accumulator, self.fixed_delta)
                 self._dropped_time += self._accumulator - retained
                 self._accumulator = retained
+            self.systems.update(accepted)
             self._frame_count += 1
             return steps
         except Exception:
@@ -194,6 +204,10 @@ class GameRuntime:
             return
         self.state = RuntimeState.STOPPING
         first_error: Exception | None = None
+        try:
+            self.systems.shutdown()
+        except Exception as error:
+            first_error = error
         for callback in reversed(self._shutdown_callbacks):
             try:
                 callback()
