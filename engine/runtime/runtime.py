@@ -16,6 +16,7 @@ from engine.project import EngineProject, ProjectManager
 from engine.scene import Scene
 from .system import RuntimeSystem
 from .system_manager import RuntimeSystemManager
+from .savegame import SaveGameStore
 
 
 class RuntimeState(Enum):
@@ -59,6 +60,7 @@ class GameRuntime:
         self.state = RuntimeState.CREATED
         self.scene: Scene | None = None
         self.systems = RuntimeSystemManager()
+        self.saves = SaveGameStore(self.project)
         self._accumulator = 0.0
         self._frame_count = 0
         self._simulation_steps = 0
@@ -122,6 +124,18 @@ class GameRuntime:
         destination = self.project.resolve(relative_path or self.project.default_scene)
         from engine.scene.serialization import SceneSerializer
         return SceneSerializer.save(self.scene, destination)
+
+    def save_game(self, slot: str) -> Path:
+        if self.scene is None:
+            raise RuntimeError("Aucune scène n'est chargée.")
+        return self.saves.save(slot, self.scene)
+
+    def load_game(self, slot: str) -> Scene:
+        if self.state not in (RuntimeState.CREATED, RuntimeState.INITIALIZED):
+            raise RuntimeError("Une sauvegarde ne peut être chargée qu'avant le démarrage.")
+        loaded = self.saves.load(slot)
+        self.scene = loaded
+        return loaded
 
     def start(self) -> None:
         if self.state is RuntimeState.CREATED:
