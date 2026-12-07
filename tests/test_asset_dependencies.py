@@ -30,6 +30,34 @@ class AssetDependencyGraphTests(unittest.TestCase):
             self.assertEqual(len(report.cycles), 1)
             self.assertFalse(report.is_valid)
 
+    def test_detects_self_reference_as_cycle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "Assets"
+            assets.mkdir()
+            (assets / "self.json").write_text(json.dumps({"asset_path": "self.json"}), encoding="utf-8")
+            database = AssetDatabase(root)
+            database.scan()
+            report = AssetDependencyGraph(database).analyze()
+            self.assertEqual(len(report.edges), 1)
+            self.assertEqual(len(report.cycles), 1)
+
+    def test_large_dependency_chain_does_not_hit_python_recursion_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            assets = Path(directory) / "Assets"
+            assets.mkdir()
+            count = 1100
+            for index in range(count):
+                target = f"asset_{(index + 1) % count:04d}.json"
+                (assets / f"asset_{index:04d}.json").write_text(
+                    json.dumps({"asset_path": target}), encoding="utf-8"
+                )
+            database = AssetDatabase(assets.parent)
+            database.scan()
+            report = AssetDependencyGraph(database).analyze()
+            self.assertEqual(len(report.edges), count)
+            self.assertEqual(len(report.cycles), 1)
+
     def test_reports_valid_guid_dependency(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
