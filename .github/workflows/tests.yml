@@ -3,7 +3,7 @@ name: Tests HORROR ENGINE
 
 on:
   push:
-    branches: [main]
+    branches: [main, "develop/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
