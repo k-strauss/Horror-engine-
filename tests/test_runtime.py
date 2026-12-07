@@ -1,0 +1,86 @@
+"""Tests headless du runtime indépendant de l'éditeur."""
+from pathlib import Path
+import tempfile
+import unittest
+
+from engine.project import ProjectManager
+from engine.runtime import GameRuntime, RuntimeState
+from engine.scene import GameObject, Scene
+from engine.scene.serialization import SceneSerializer
+
+
+class RuntimeTests(unittest.TestCase):
+    def make_project(self, root: Path) -> Path:
+        project = ProjectManager.create(root, "RuntimeTest")
+        scene = Scene("Niveau test")
+        scene.add_object(GameObject("Porte"))
+        SceneSerializer.save(scene, project.resolve(project.default_scene))
+        return project.root
+
+    def test_import_runtime_does_not_import_graphics_stack(self):
+        # Vérifie les dépendances chargées au runtime, pas seulement les imports directs.
+        import sys
+        self.assertNotIn("pygame", sys.modules)
+        self.assertNotIn("OpenGL", sys.modules)
+
+    def test_load_start_step_and_shutdown_without_graphics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project_path = self.make_project(Path(directory))
+            runtime = GameRuntime(project_path)
+            runtime.initialize()
+            self.assertEqual(runtime.state, RuntimeState.INITIALIZED)
+            self.assertEqual(runtime.scene.name, "Niveau test")
+            runtime.start()
+            self.assertEqual(runtime.step(1 / 30), 2)
+            self.assertEqual(runtime.stats.simulation_steps, 2)
+            runtime.shutdown()
+            runtime.shutdown()
+            self.assertEqual(runtime.state, RuntimeState.STOPPED)
+
+    def test_fixed_step_caps_delta_and_limits_substeps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project_path = self.make_project(Path(directory))
+            runtime = GameRuntime(project_path, fixed_delta=0.1, max_frame_delta=1.0, max_substeps=2)
+            runtime.initialize()
+            runtime.start()
+            self.assertEqual(runtime.step(0.95), 2)
+            self.assertAlmostEqual(runtime.stats.dropped_time_seconds, 0.7)
+            runtime.shutdown()
+
+    def test_callbacks_run_in_order_and_shutdown_in_reverse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project_path = self.make_project(Path(directory))
+            runtime = GameRuntime(project_path)
+            events = []
+            runtime.add_update_callback(lambda delta: events.append(("update", delta)))
+            runtime.add_shutdown_callback(lambda: events.append("first"))
+            runtime.add_shutdown_callback(lambda: events.append("second"))
+            runtime.initialize()
+            runtime.start()
+            runtime.step(1 / 60)
+            runtime.shutdown()
+            self.assertEqual(events[0], ("update", 1 / 60))
+            self.assertEqual(events[1:], ["second", "first"])
+
+    def test_missing_default_scene_fails_without_leaking_running_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = ProjectManager.create(directory, "MissingScene")
+            runtime = GameRuntime(project)
+            with self.assertRaises(FileNotFoundError):
+                runtime.initialize()
+            self.assertEqual(runtime.state, RuntimeState.FAILED)
+
+    def test_invalid_time_and_lifecycle_transitions_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = GameRuntime(self.make_project(Path(directory)))
+            with self.assertRaises(RuntimeError):
+                runtime.step(0.1)
+            runtime.initialize()
+            runtime.start()
+            with self.assertRaises(ValueError):
+                runtime.step(float("nan"))
+            runtime.shutdown()
+
+
+if __(!)main__:
+    unittest.main()
