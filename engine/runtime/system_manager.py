@@ -50,7 +50,11 @@ class RuntimeSystemManager:
                 system.initialize(runtime)
             self._initialization_complete = True
         except Exception:
-            self.shutdown()
+            try:
+                self.shutdown()
+            except Exception:
+                # Ne jamais masquer l'exception initiale par une erreur de rollback.
+                LOGGER.exception("Le rollback après échec d'initialisation a aussi rencontré une erreur.")
             raise
 
     def start(self) -> None:
@@ -65,7 +69,10 @@ class RuntimeSystemManager:
                 system.start()
             self._start_complete = True
         except Exception:
-            self.shutdown()
+            try:
+                self.shutdown()
+            except Exception:
+                LOGGER.exception("Le rollback après échec de démarrage a aussi rencontré une erreur.")
             raise
 
     def fixed_update(self, delta_time: float) -> None:
