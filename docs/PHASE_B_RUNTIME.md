@@ -9,8 +9,10 @@
 - Boucle à pas fixe, accumulateur, delta maximal et plafond de sous-pas pour éviter le spiral of death.
 - Cycle de vie explicite CREATED → INITIALIZED → RUNNING → STOPPING → STOPPED / FAILED.
 - Gestionnaire de systèmes Runtime avec priorité, initialize/start/fixed_update/update/stop/shutdown et rollback en cas d'erreur.
+- Gestionnaire de systèmes Runtime avec priorité, initialize/start/fixed_update/update/stop/shutdown et rollback en cas d'erreur.
 - Callbacks de mise à jour et de libération, avec arrêt en ordre inverse.
 - Sauvegarde de la scène via écriture atomique du sérialiseur existant.
+- Slots de sauvegarde versionnés, liés à l'UUID du projet, protégés contre la traversée de chemin et écrits atomiquement.
 - Slots de sauvegarde versionnés, liés à l'UUID du projet, protégés contre la traversée de chemin et écrits atomiquement.
 - Lanceur CLI headless : `python tools/run_project.py <Projet> --validate`.
 - Exécution bornée pour smoke tests : `python tools/run_project.py <Projet> --frames 120`.
