@@ -27,6 +27,72 @@ class AssetDatabaseTests(unittest.TestCase):
             reopened = AssetDatabase(root)
             self.assertEqual(reopened.resolve(guid), texture.resolve())
 
+    def test_rename_and_move_preserves_guid_when_content_is_unique(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "Assets" / "Models" / "door.glb"
+            original.parent.mkdir(parents=True)
+            original.write_bytes(b"unique-model-content")
+            database = AssetDatabase(root)
+            record = database.scan()[0]
+
+            destination = root / "Assets" / "Environment" / "doors" / "main_door.glb"
+            destination.parent.mkdir(parents=True)
+            original.rename(destination)
+            moved = database.scan()[0]
+
+            self.assertEqual(moved.guid, record.guid)
+            self.assertEqual(moved.path, "Assets/Environment/doors/main_door.glb")
+            reopened = AssetDatabase(root)
+            self.assertEqual(reopened.resolve(record.guid), destination.resolve())
+
+    def test_duplicate_content_does_not_guess_guid_during_move(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "Assets" / "first.bin"
+            original.parent.mkdir(parents=True)
+            original.write_bytes(b"same-content")
+            database = AssetDatabase(root)
+            original_record = database.scan()[0]
+
+            original.rename(root / "Assets" / "renamed.bin")
+            (root / "Assets" / "copy.bin").write_bytes(b"same-content")
+            records = database.scan()
+
+            self.assertEqual(len(records), 2)
+            self.assertEqual(len({record.guid for record in records}), 2)
+            self.assertNotEqual(
+                next(record for record in records if record.path.endswith("renamed.bin")).guid,
+                original_record.guid,
+            )
+
+    def test_rejects_malformed_asset_metadata_and_outside_assets_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".horror_assets.json").write_text(json.dumps({
+                "format": "horror_engine_asset_database", "version": 1,
+                "assets": [{
+                    "guid": "not-a-guid", "path": "Assets/file.bin",
+                    "kind": "unknown", "size_bytes": 1,
+                    "sha256": "0" * 64, "mtime_ns": 0,
+                }],
+            }), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                AssetDatabase(root)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".horror_assets.json").write_text(json.dumps({
+                "format": "horror_engine_asset_database", "version": 1,
+                "assets": [{
+                    "guid": "00000000-0000-0000-0000-000000000001",
+                    "path": "../outside.bin", "kind": "unknown",
+                    "size_bytes": 1, "sha256": "0" * 64, "mtime_ns": 0,
+                }],
+            }), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                AssetDatabase(root)
+
     def test_import_file_copies_and_indexes_asset(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "Project"
