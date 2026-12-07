@@ -44,9 +44,9 @@ class GameRuntime:
         max_frame_delta: float = 0.25,
         max_substeps: int = 8,
     ) -> None:
-        if not math.isfinite(fixed_delta) or fixed_delta <= 0:
+        if isinstance(fixed_delta, bool) or not isinstance(fixed_delta, (int, float)) or not math.isfinite(fixed_delta) or fixed_delta <= 0:
             raise ValueError("fixed_delta doit être un nombre fini positif.")
-        if not math.isfinite(max_frame_delta) or max_frame_delta <= 0:
+        if isinstance(max_frame_delta, bool) or not isinstance(max_frame_delta, (int, float)) or not math.isfinite(max_frame_delta) or max_frame_delta <= 0:
             raise ValueError("max_frame_delta doit être un nombre fini positif.")
         if isinstance(max_substeps, bool) or not isinstance(max_substeps, int) or max_substeps < 1:
             raise ValueError("max_substeps doit être un entier positif.")
@@ -164,6 +164,9 @@ class GameRuntime:
         ):
             raise ValueError("max_frames doit être un entier positif ou nul.")
         self.start()
+        if max_frames == 0:
+            self.shutdown()
+            return self.stats
         previous = time.perf_counter()
         try:
             while self.state is RuntimeState.RUNNING:
