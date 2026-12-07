@@ -162,9 +162,12 @@ class AssetDatabase:
                     path, relative, stat.st_size, self._hash_file(path)
                 ))
 
+        discovered_paths = {relative for _, relative, _, _ in discovered_files}
         old_by_signature: dict[tuple[int, str], list[AssetRecord]] = {}
         for record in previous.values():
-            old_by_signature.setdefault((record.size_bytes, record.sha256), []).append(record)
+            # Un GUID déjà conservé à son chemin ne peut pas être réattribué.
+            if record.path not in discovered_paths:
+                old_by_signature.setdefault((record.size_bytes, record.sha256), []).append(record)
         new_by_signature: dict[tuple[int, str], list[int]] = {}
         for index, (_, relative, size, digest) in enumerate(discovered_files):
             if relative not in previous:
