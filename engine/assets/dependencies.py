@@ -13,7 +13,7 @@ _PATH_KEYS = {
     "texture_path", "sound_path", "mesh_path", "asset_path",
     "font_path", "environment_path", "material_path",
 }
-_GUID_KEYS = {"asset_guid", "texture_guid", "audio_guid", "mesh_guid", "font_guid"}
+_GUID_KEYS = {"asset_guid", "texture_guid", "audio_guid", "mesh_guid", "font_guid", "sound_guid"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,27 +83,40 @@ class AssetDependencyGraph:
         adjacency: dict[str, list[str]] = {guid: [] for guid in by_guid}
         for source, target in edges:
             adjacency.setdefault(source, []).append(target)
-        cycles: list[tuple[str, ...]] = []
-        visiting: list[str] = []
+        # DFS itératif : un projet contenant une longue chaîne d'assets ne doit
+        # pas dépendre de la limite de récursion Python.
+        cycles: set[tuple[str, ...]] = set()
         visited: set[str] = set()
-
-        def visit(node: str) -> None:
-            if node in visiting:
-                start = visiting.index(node)
-                cycle = tuple(visiting[start:] + [node])
-                if cycle not in cycles:
-                    cycles.append(cycle)
-                return
-            if node in visited:
-                return
-            visiting.append(node)
-            for child in sorted(adjacency.get(node, ())):
-                visit(child)
-            visiting.pop()
-            visited.add(node)
-
-        for guid in sorted(adjacency):
-            visit(guid)
+        for start_node in sorted(adjacency):
+            if start_node in visited:
+                continue
+            path: list[str] = [start_node]
+            active_index: dict[str, int] = {start_node: 0}
+            stack: list[tuple[str, object]] = [
+                (start_node, iter(sorted(adjacency.get(start_node, ()))))
+            ]
+            while stack:
+                node, children = stack[-1]
+                try:
+                    child = next(children)
+                except StopIteration:
+                    stack.pop()
+                    visited.add(node)
+                    active_index.pop(node, None)
+                    path.pop()
+                    continue
+                if child in active_index:
+                    cycle = tuple(path[active_index[child]:] + [child])
+                    # Canonicalise la rotation afin d'éviter les doublons.
+                    ring = cycle[:-1]
+                    if ring:
+                        rotations = [tuple(ring[index:] + ring[:index]) for index in range(len(ring))]
+                        canonical = min(rotations)
+                        cycles.add(canonical + (canonical[0],))
+                elif child not in visited:
+                    active_index[child] = len(path)
+                    path.append(child)
+                    stack.append((child, iter(sorted(adjacency.get(child, ())))))
         return DependencyReport(
             tuple(sorted(edges)),
             tuple(sorted(missing, key=lambda item: (item.source_guid, item.field, item.reference))),
