@@ -8,15 +8,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum, auto
 import math
+import logging
 from pathlib import Path
 import time
 from typing import Callable
 
 from engine.project import EngineProject, ProjectManager
+from engine.assets import AssetDatabase, AssetResolver, AssetResolutionReport
 from engine.scene import Scene
 from .system import RuntimeSystem
 from .system_manager import RuntimeSystemManager
 from .savegame import SaveGameStore
+
+
+LOGGER = logging.getLogger("horror_engine.runtime")
 
 
 class RuntimeState(Enum):
@@ -61,6 +66,9 @@ class GameRuntime:
         self.scene: Scene | None = None
         self.systems = RuntimeSystemManager()
         self.saves = SaveGameStore(self.project)
+        self.asset_database: AssetDatabase | None = None
+        self.asset_resolver: AssetResolver | None = None
+        self.asset_resolution_report = AssetResolutionReport(0, ())
         self._accumulator = 0.0
         self._frame_count = 0
         self._simulation_steps = 0
@@ -115,8 +123,38 @@ class GameRuntime:
             raise FileNotFoundError(f"Scène du projet introuvable : {path}")
         from engine.scene.serialization import SceneSerializer
         loaded = SceneSerializer.load(path)
+        self._resolve_scene_assets(loaded)
         self.scene = loaded
         return loaded
+
+    def _resolve_scene_assets(self, scene: Scene) -> AssetResolutionReport:
+        # Indexer les ressources une fois par runtime ; un refresh explicite permet
+        # de prendre en compte les imports/remplacements effectués après le chargement.
+        if self.asset_database is None:
+            self.asset_database = AssetDatabase(self.project.root)
+            self.asset_database.scan()
+            self.asset_resolver = AssetResolver(self.asset_database)
+        assert self.asset_resolver is not None
+        self.asset_resolution_report = self.asset_resolver.resolve_scene(scene)
+        for issue in self.asset_resolution_report.unresolved:
+            LOGGER.warning("Ressource de scène non résolue : %s", issue)
+        return self.asset_resolution_report
+
+    def refresh_assets(self) -> AssetResolutionReport:
+        """Rescanne Assets et réessaie de résoudre les références de la scène courante."""
+        if self.asset_database is None:
+            self.asset_database = AssetDatabase(self.project.root)
+            self.asset_resolver = AssetResolver(self.asset_database)
+        self.asset_database.scan()
+        assert self.asset_resolver is not None
+        self.asset_resolver.invalidate()
+        if self.scene is None:
+            self.asset_resolution_report = AssetResolutionReport(0, ())
+        else:
+            self.asset_resolution_report = self.asset_resolver.resolve_scene(self.scene)
+        for issue in self.asset_resolution_report.unresolved:
+            LOGGER.warning("Ressource de scène non résolue : %s", issue)
+        return self.asset_resolution_report
 
     def save_scene(self, relative_path: str | Path | None = None) -> Path:
         if self.scene is None:
