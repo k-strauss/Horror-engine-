@@ -5,14 +5,13 @@
 - Paquet `engine.runtime` séparé du noyau fenêtre OpenGL de l'éditeur.
 - Import du paquet Runtime sans importer OpenGL ni initialiser pygame/SDL.
 - Ouverture d'un projet existant et résolution des chemins confinée à sa racine.
-- Chargement/validation d'une scène JSON avec le sérialiseur versionné existant.
+- Chargement/validation d'une scène JSON avec le sérialiseur versionné existant (versions 1 à 10).
+- Résolution automatique des GUID de modèles, textures PBR et sons à l'ouverture de scène ; rescan explicite via `refresh_assets()`.
 - Boucle à pas fixe, accumulateur, delta maximal et plafond de sous-pas pour éviter le spiral of death.
 - Cycle de vie explicite CREATED → INITIALIZED → RUNNING → STOPPING → STOPPED / FAILED.
-- Gestionnaire de systèmes Runtime avec priorité, initialize/start/fixed_update/update/stop/shutdown et rollback en cas d'erreur.
-- Gestionnaire de systèmes Runtime avec priorité, initialize/start/fixed_update/update/stop/shutdown et rollback en cas d'erreur.
+- Gestionnaire de systèmes Runtime avec priorité, initialize/start/fixed_update/update/stop/shutdown et rollback incluant les systèmes dont l'initialisation ou le démarrage partiel échoue.
 - Callbacks de mise à jour et de libération, avec arrêt en ordre inverse.
 - Sauvegarde de la scène via écriture atomique du sérialiseur existant.
-- Slots de sauvegarde versionnés, liés à l'UUID du projet, protégés contre la traversée de chemin et écrits atomiquement.
 - Slots de sauvegarde versionnés, liés à l'UUID du projet, protégés contre la traversée de chemin et écrits atomiquement.
 - Lanceur CLI headless : `python tools/run_project.py <Projet> --validate`.
 - Exécution bornée pour smoke tests : `python tools/run_project.py <Projet> --frames 120`.
@@ -22,10 +21,11 @@
 ```text
 GameRuntime (Python orchestration)
   ├── ProjectManager / EngineProject
-  ├── Scene / SceneSerializer (chargement différé)
-  ├── fixed-step simulation
-  └── callbacks pour systèmes runtime
-       (renderer, input, audio à brancher)
+  ├── Scene / SceneSerializer (versions 1–10)
+  ├── AssetDatabase / AssetResolver (GUID mesh/texture/audio)
+  ├── RuntimeSystemManager (priorités et rollback)
+  ├── SaveGameStore (slots versionnés)
+  └── fixed-step simulation
 ```
 
 Le Runtime ne réutilise pas `engine.core.Engine`, car celui-ci initialise actuellement Pygame et OpenGL. Les exports de `engine.scene` sont désormais chargés à la demande afin d'éviter de charger les composants spécialisés lors du simple import du Runtime.
@@ -35,6 +35,7 @@ Le Runtime ne réutilise pas `engine.core.Engine`, car celui-ci initialise actue
 Cette livraison est un **runtime headless minimal**, pas encore un lanceur de jeu final :
 - Pas de fenêtre de jeu, backend de rendu, input device ni présentation d'images.
 - Le chargement de scène réutilise encore un sérialiseur qui connaît des composants Gameplay/Physics ; la séparation de ces contrats vers Core est à poursuivre.
+- Le rescan automatique a lieu au premier chargement de scène ; les modifications ultérieures des assets nécessitent `refresh_assets()`.
 - Pas de scène persistante multi-level, transitions, streaming ou rechargement à chaud.
 - Les slots capturent actuellement l'état sérialisable de la scène ; les données externes (profil joueur, variables arbitraires de scripts, progression cloud) nécessitent encore un système de données de jeu dédié.
 - Pas de système de plugins ni de gestionnaire de ressources GPU/audio.
@@ -54,13 +55,7 @@ Cette livraison est un **runtime headless minimal**, pas encore un lanceur de je
 
 ## Validation CI de référence
 
-Révision validée : `17960a21637837f2a0303dee367986413913d148`.
-- Suite Python : 284 tests réussis, 1 ignoré.
-- C++20 : compilation réussie, tous les tests CTest passent.
-- pybind11 : extension compilée et 8 tests d'adaptateur réussis.
-- Environnement : GitHub Actions Linux ; pas de validation Windows/GPU matériel.
-
-Rapport : https://github.com/k-strauss/Horror-engine-/actions/runs/47820664611
+La CI de référence précédente validait 284 tests Python (1 ignoré), le noyau C++20 et 8 tests pybind11. Les nouveaux changements de cette révision doivent encore repasser la CI avant d'être considérés comme validés.
 
 ## Commandes
 
