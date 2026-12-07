@@ -19,9 +19,15 @@ class RuntimeTests(unittest.TestCase):
 
     def test_import_runtime_does_not_import_graphics_stack(self):
         # Vérifie les dépendances chargées au runtime, pas seulement les imports directs.
+        import subprocess
         import sys
-        self.assertNotIn("pygame", sys.modules)
-        self.assertNotIn("OpenGL", sys.modules)
+        result = subprocess.run(
+            [sys.executable, "-c",
+             "import sys; import engine.runtime; "
+             "assert 'pygame' not in sys.modules; assert 'OpenGL' not in sys.modules"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_load_start_step_and_shutdown_without_graphics(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -82,5 +88,5 @@ class RuntimeTests(unittest.TestCase):
             runtime.shutdown()
 
 
-if __(!)main__:
+if __name__ == "__main__":
     unittest.main()
