@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from uuid import UUID
 from pathlib import Path
 
 from .component import Component
@@ -23,9 +24,18 @@ class AudioSourceComponent(Component):
         bus: str = "SFX",
         echo_amount: float = 0.0,
         echo_delay_ms: int = 180,
+        sound_guid: str | None = None,
     ) -> None:
         super().__init__()
         self.sound_path = self._path(sound_path)
+        if sound_guid is not None:
+            if not isinstance(sound_guid, str):
+                raise ValueError("Le GUID audio doit être une chaîne UUID ou None.")
+            try:
+                sound_guid = str(UUID(sound_guid))
+            except (ValueError, AttributeError) as error:
+                raise ValueError("Le GUID audio doit être un UUID valide.") from error
+        self.sound_guid = sound_guid
         self.volume = self._bounded(volume, 0.0, 1.0, "volume")
         if not isinstance(loop, bool) or not isinstance(spatial, bool):
             raise ValueError("loop et spatial doivent être booléens.")
