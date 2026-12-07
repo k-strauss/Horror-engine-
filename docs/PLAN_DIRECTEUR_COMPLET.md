@@ -25,7 +25,7 @@ Les lots 24 à 26 ont ajouté un audit et des métriques CPU/mémoire, un noyau 
 
 Réserves connues :
 - le ZIP de projet n'est pas un exécutable autonome ;
-- le runtime indépendant de l'éditeur reste à construire ;
+- un Runtime headless initial existe, mais il n'a pas encore de renderer, d'input ni de build autonome ;
 - l'import glTF est limité et les autres pipelines sont incomplets ;
 - la physique est principalement AABB avec un solveur simplifié ;
 - les animations squelettiques, IK et ragdolls restent à construire ;
@@ -58,19 +58,20 @@ Réserves connues :
 
 ### Avancement vérifié — Étapes A et B (tranches livrées)
 
-- A : manifeste projet v2 et migration non destructive ; identité GUID plus robuste ; première analyse de dépendances JSON/GUID avec références manquantes et cycles. La phase A reste ouverte : références GUID généralisées, migrations explicites de scènes, récupération crash et benchmarks CPU/GPU restent à faire.
-- B : paquet `engine.runtime` headless, ouverture projet, chargement de scène, boucle à pas fixe, callbacks de cycle de vie, CLI de validation et exécution bornée. La phase B reste ouverte : renderer/input/audio, gestionnaire système complet, sauvegardes de jeu, streaming, exécutable autonome et validation Windows restent à faire.
+- A : manifeste v2/migration non destructive, index GUID/SHA-256, graphe JSON/GUID itératif (auto-cycles inclus), GUID de maillage/texture/audio et résolution de ressources. A reste ouverte : GUID de tous les types, migrations de scènes explicites, autosave/récupération et benchmarks CPU/GPU.
+- B : Runtime headless, boucle à pas fixe, gestionnaire de systèmes avec rollback, sauvegardes versionnées par UUID projet, CLI et résolution automatique des GUID de maillage/texture/audio. B reste ouverte : séparation Core complète, renderer/input/audio, transitions, streaming/jobs, état arbitraire des scripts, exécutable Windows et validation machine propre.
 - Détails : `docs/PHASE_A_FONDATIONS.md` et `docs/PHASE_B_RUNTIME.md`.
 
 
-### Avancement vérifié — Étape A (tranche de fondations)
+### Avancement vérifié — Étape A (fondations livrées en partie)
 
-Une première tranche de l'étape A est implémentée dans `docs/PHASE_A_FONDATIONS.md` :
-- manifeste projet v2 avec UUID persistant et migration v1 non destructive (sauvegarde exacte avant réécriture) ;
-- index assets durci et conservation des GUID sur déplacement non ambigu par taille + SHA-256 ;
-- tests de régression dédiés aux migrations, déplacements, doublons et métadonnées invalides.
+Les ajouts récents couvrent aussi :
+- graphe de dépendances JSON/GUID avec références manquantes, auto-références et parcours itératif adapté aux graphes profonds ;
+- GUID optionnels de textures et de sons en plus des GUID de maillages ;
+- résolution des GUID de textures/audio dans le Runtime ;
+- format de scène v10, avec lecture rétrocompatible des versions 1 à 9.
 
-**A n'est pas encore validée** : graphe de dépendances, références GUID généralisées, migrations de scènes explicites, fixtures de benchmark, profils CPU/GPU et récupération après crash restent à réaliser. Le document d'audit précise les critères de sortie.
+**A n'est pas encore validée** : GUID de tous les types d'assets, migrations explicites et fixtures historiques de scènes, validation exhaustive des schémas, autosave/récupération crash et benchmarks reproductibles CPU/mémoire/GPU restent à réaliser. Voir `docs/PHASE_A_FONDATIONS.md`.
 
 
 L'ordre ci-dessous est l'ordre recommandé d'exécution. Les numéros historiques 27 à 37 sont conservés comme références aux lots déjà documentés.
