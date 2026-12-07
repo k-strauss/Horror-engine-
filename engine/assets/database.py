@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 import shutil
 import tempfile
 from typing import Iterable
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import UUID, uuid4
 
 
 _DATABASE_FORMAT = "horror_engine_asset_database"
