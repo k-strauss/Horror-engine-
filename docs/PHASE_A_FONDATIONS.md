@@ -11,8 +11,8 @@
 - [x] Validation stricte des métadonnées de la base d'assets.
 - [x] Conservation d'un GUID d'asset lors d'un déplacement/renommage si la correspondance par taille + SHA-256 est unique.
 - [x] Tests de régression ajoutés pour ces cas.
-- [ ] Graphe de dépendances d'assets et détection de cycles.
-- [ ] Références GUID généralisées à tous les composants de scène.
+- [x] Graphe de dépendances d'assets JSON/GUID avec références manquantes et détection de cycles (première version).
+- [ ] Références GUID généralisées à tous les composants de scène (GUID de mesh existant ; audio/texture encore en chemins).
 - [ ] Autosave, récupération après crash et migrations de scènes explicites par version.
 - [ ] Mesures de performance de référence complètes (CPU, mémoire, rendu et GPU).
 - [ ] Scènes de benchmark représentatives versionnées dans le dépôt.
@@ -140,9 +140,14 @@ Ne pas déclarer l'étape A « validée » avant que ces critères et la CI soie
 - Les références de ressources restent mixtes : GUID pour certains modèles, chemins pour plusieurs autres types.
 - Les données JSON doivent être protégées contre les tailles excessives et les migrations destructrices.
 - Le cache d'assets est encore principalement mémoire ; pas de cache de cuisson versionné sur disque.
+- L'analyse de dépendances ne couvre que les champs JSON connus ; les formats binaires et les références arbitraires de scripts restent hors analyse.
 - L'import glTF n'est pas encore une implémentation complète de glTF 2.0.
 - Le runtime dépendant de l'éditeur reste le risque architectural principal.
 
-## 7. Prochaine étape
+## 7. Dépendances d'assets — première livraison
 
-**Étape B1 :** extraire un paquet Runtime minimal et testable, sans importer les modules Editor/ImGui. Avant toute extraction, établir une carte d'import automatique et une frontière Core explicite. Le premier livrable doit démarrer, charger une scène et s'arrêter en environnement headless, sans fenêtre ni contexte OpenGL.
+`AssetDependencyGraph` analyse les références de type GUID et les champs JSON de chemins connus (`texture_path`, `sound_path`, `asset_path`, etc.). Il construit des arêtes GUID→GUID, signale les références introuvables et détecte les cycles. Il s'agit d'une première analyse statique : elle ne remplace pas encore un graphe exhaustif couvrant tous les formats binaires, scripts et dépendances implicites.
+
+## 8. Prochaine étape
+
+Le Runtime headless initial est maintenant disponible dans `engine/runtime` (voir `docs/PHASE_B_RUNTIME.md`). La séparation complète de tous les systèmes et des dépendances de rendu reste à poursuivre.
