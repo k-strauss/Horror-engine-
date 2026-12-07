@@ -8,8 +8,10 @@
 - Chargement/validation d'une scène JSON avec le sérialiseur versionné existant.
 - Boucle à pas fixe, accumulateur, delta maximal et plafond de sous-pas pour éviter le spiral of death.
 - Cycle de vie explicite CREATED → INITIALIZED → RUNNING → STOPPING → STOPPED / FAILED.
+- Gestionnaire de systèmes Runtime avec priorité, initialize/start/fixed_update/update/stop/shutdown et rollback en cas d'erreur.
 - Callbacks de mise à jour et de libération, avec arrêt en ordre inverse.
 - Sauvegarde de la scène via écriture atomique du sérialiseur existant.
+- Slots de sauvegarde versionnés, liés à l'UUID du projet, protégés contre la traversée de chemin et écrits atomiquement.
 - Lanceur CLI headless : `python tools/run_project.py <Projet> --validate`.
 - Exécution bornée pour smoke tests : `python tools/run_project.py <Projet> --frames 120`.
 
@@ -32,7 +34,7 @@ Cette livraison est un **runtime headless minimal**, pas encore un lanceur de je
 - Pas de fenêtre de jeu, backend de rendu, input device ni présentation d'images.
 - Le chargement de scène réutilise encore un sérialiseur qui connaît des composants Gameplay/Physics ; la séparation de ces contrats vers Core est à poursuivre.
 - Pas de scène persistante multi-level, transitions, streaming ou rechargement à chaud.
-- Pas de système de sauvegarde de progression séparé des fichiers de scène.
+- Les slots capturent actuellement l'état sérialisable de la scène ; les données externes (profil joueur, variables arbitraires de scripts, progression cloud) nécessitent encore un système de données de jeu dédié.
 - Pas de système de plugins ni de gestionnaire de ressources GPU/audio.
 - Pas de build exécutable autonome ni d'export Windows.
 - Le cœur de la boucle est Python ; les chemins critiques devront migrer en C++20 après profiling et interface stable. Le noyau natif C++20 existant couvre actuellement la navigation A*, pas la boucle Runtime.
@@ -40,9 +42,9 @@ Cette livraison est un **runtime headless minimal**, pas encore un lanceur de je
 ## Critères pour terminer B
 
 1. Extraire les interfaces Scene/Component/Resource et les contrats de cycle de vie dans Core sans dépendance Editor.
-2. Ajouter un gestionnaire de systèmes Runtime avec initialize/start/update/fixed_update/stop/shutdown et rollback en cas d'erreur.
+2. Étendre le gestionnaire de systèmes Runtime aux événements, tâches asynchrones et dépendances explicites entre systèmes.
 3. Brancher Input, Audio et Renderer derrière interfaces, avec un backend headless conservé pour tests.
-4. Ajouter transitions de scènes, états persistants, sauvegardes de parties versionnées et migrations.
+4. Ajouter transitions de scènes, états persistants, sauvegardes de données de jeu arbitraires et migrations de sauvegardes.
 5. Intégrer le chargement/streaming d'assets asynchrone et handles invalidables.
 6. Compiler une boucle de simulation C++20 mesurée si les benchmarks démontrent un besoin ; conserver l'API Python comme couche d'orchestration/outillage.
 7. Construire un exécutable autonome Windows x64, puis tester sur une machine propre sans Python ni éditeur.
