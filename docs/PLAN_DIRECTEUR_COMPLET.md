@@ -56,6 +56,13 @@ Réserves connues :
 
 ## 4. Programme de développement
 
+### Avancement vérifié — Étapes A et B (tranches livrées)
+
+- A : manifeste projet v2 et migration non destructive ; identité GUID plus robuste ; première analyse de dépendances JSON/GUID avec références manquantes et cycles. La phase A reste ouverte : références GUID généralisées, migrations explicites de scènes, récupération crash et benchmarks CPU/GPU restent à faire.
+- B : paquet `engine.runtime` headless, ouverture projet, chargement de scène, boucle à pas fixe, callbacks de cycle de vie, CLI de validation et exécution bornée. La phase B reste ouverte : renderer/input/audio, gestionnaire système complet, sauvegardes de jeu, streaming, exécutable autonome et validation Windows restent à faire.
+- Détails : `docs/PHASE_A_FONDATIONS.md` et `docs/PHASE_B_RUNTIME.md`.
+
+
 ### Avancement vérifié — Étape A (tranche de fondations)
 
 Une première tranche de l'étape A est implémentée dans `docs/PHASE_A_FONDATIONS.md` :
