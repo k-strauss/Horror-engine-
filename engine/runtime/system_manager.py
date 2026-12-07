@@ -14,6 +14,7 @@ class RuntimeSystemManager:
         self._started: list[RuntimeSystem] = []
         self._initialization_complete = False
         self._start_complete = False
+        self._locked = False
 
     @property
     def systems(self) -> tuple[RuntimeSystem, ...]:
@@ -28,7 +29,7 @@ class RuntimeSystemManager:
         return self._start_complete
 
     def register(self, system: RuntimeSystem) -> None:
-        if self._initialization_complete or self._start_complete:
+        if self._locked:
             raise RuntimeError("Les systèmes Runtime doivent être enregistrés avant initialize().")
         if not isinstance(system, RuntimeSystem):
             raise TypeError("Un système Runtime doit hériter de RuntimeSystem.")
@@ -42,6 +43,7 @@ class RuntimeSystemManager:
     def initialize(self, runtime) -> None:
         if self._initialization_complete:
             return
+        self._locked = True
         try:
             for system in self._systems:
                 # Inscrire avant l'appel : initialize() peut acquérir des ressources
