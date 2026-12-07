@@ -125,7 +125,10 @@ class RuntimeTests(unittest.TestCase):
             other_root = Path(directory) / "Other"
             other = ProjectManager.create(other_root, "OtherProject")
             other_runtime = GameRuntime(other)
-            with self.assertRaises(FileNotFoundError):
+            copied_save = other.resolve("Saves/slot_01.save.json")
+            copied_save.parent.mkdir(parents=True, exist_ok=True)
+            copied_save.write_bytes(save_path.read_bytes())
+            with self.assertRaises(ValueError):
                 other_runtime.load_game("slot_01")
             other_runtime.shutdown()
 
