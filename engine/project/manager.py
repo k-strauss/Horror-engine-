@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
 from typing import Any
+from uuid import UUID, uuid4
 
 
 _PROJECT_FORMAT = "horror_engine_project"
-_PROJECT_VERSION = 1
+_PROJECT_VERSION = 2
 _MANIFEST_NAME = "project.horror"
 
 
@@ -23,6 +25,7 @@ class EngineProject:
     version: int = _PROJECT_VERSION
     default_scene: str = "Scenes/Main.scene.json"
     settings: dict[str, Any] = field(default_factory=dict)
+    project_id: str = field(default_factory=lambda: str(uuid4()))
 
     @property
     def assets_directory(self) -> Path:
@@ -56,6 +59,7 @@ class EngineProject:
             "format": _PROJECT_FORMAT,
             "version": self.version,
             "name": self.name,
+            "project_id": self.project_id,
             "default_scene": self.default_scene,
             "settings": self.settings,
         }
@@ -86,6 +90,31 @@ class ProjectManager:
         finally:
             if temporary and os.path.exists(temporary):
                 os.unlink(temporary)
+
+    @staticmethod
+    def _write_backup(path: Path, content: bytes) -> Path:
+        """Conserve exactement le manifeste historique avant une migration."""
+        digest = hashlib.sha256(content).hexdigest()[:12]
+        backup = path.with_name(f"{path.name}.v1-{digest}.bak")
+        if backup.exists():
+            if backup.read_bytes() != content:
+                raise FileExistsError(f"La sauvegarde de migration existe déjà : {backup}")
+            return backup
+        temporary: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "wb", dir=path.parent, prefix=f".{backup.name}.",
+                suffix=".tmp", delete=False,
+            ) as stream:
+                temporary = stream.name
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, backup)
+        finally:
+            if temporary and os.path.exists(temporary):
+                os.unlink(temporary)
+        return backup
 
     @staticmethod
     def _validate_name(name: str) -> str:
@@ -120,14 +149,27 @@ class ProjectManager:
         if not manifest.is_file():
             raise FileNotFoundError(f"Projet introuvable : {manifest}")
         try:
-            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            original_bytes = manifest.read_bytes()
+            payload = json.loads(original_bytes.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             raise ValueError(f"Manifest de projet illisible : {error}") from error
         if not isinstance(payload, dict) or payload.get("format") != _PROJECT_FORMAT:
             raise ValueError("Format de projet HORROR ENGINE invalide.")
+
         version = payload.get("version")
-        if type(version) is not int or version != _PROJECT_VERSION:
+        if type(version) is not int:
             raise ValueError(f"Version de projet non prise en charge : {version!r}")
+        migrated_from_v1 = version == 1
+        if migrated_from_v1:
+            migrated = dict(payload)
+            migrated["version"] = _PROJECT_VERSION
+            migrated["project_id"] = str(uuid4())
+            cls._write_backup(manifest, original_bytes)
+            payload = migrated
+            version = _PROJECT_VERSION
+        elif version != _PROJECT_VERSION:
+            raise ValueError(f"Version de projet non prise en charge : {version!r}")
+
         name = cls._validate_name(payload.get("name"))
         default_scene = payload.get("default_scene")
         if not isinstance(default_scene, str) or not default_scene.strip():
@@ -135,10 +177,19 @@ class ProjectManager:
         settings = payload.get("settings", {})
         if not isinstance(settings, dict):
             raise ValueError("Les paramètres du projet doivent être un objet JSON.")
+        project_id = payload.get("project_id")
+        if not isinstance(project_id, str):
+            raise ValueError("L'identifiant du projet est invalide.")
+        try:
+            project_id = str(UUID(project_id))
+        except (ValueError, AttributeError) as error:
+            raise ValueError("L'identifiant du projet est invalide.") from error
+
         root = manifest.parent.resolve()
-        project = EngineProject(root, name, version, default_scene, settings)
-        # Refuse les chemins de scène par défaut qui sortiraient du projet.
+        project = EngineProject(root, name, version, default_scene, settings, project_id)
         project.resolve(default_scene)
         for directory in (project.assets_directory, project.scenes_directory, project.builds_directory):
             directory.mkdir(parents=True, exist_ok=True)
+        if migrated_from_v1:
+            project.save()
         return project
