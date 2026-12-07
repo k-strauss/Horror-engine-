@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 import shutil
 import tempfile
 from typing import Iterable
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 
 _DATABASE_FORMAT = "horror_engine_asset_database"
@@ -94,7 +94,23 @@ class AssetDatabase:
                 raise ValueError("Entrée d'asset invalide.")
             try:
                 record = AssetRecord(**item)
-            except (TypeError, ValueError) as error:
+                UUID(record.guid)
+                relative = PurePosixPath(record.path)
+                if (not record.path or relative.is_absolute()
+                        or any(part in ("", ".", "..") for part in relative.parts)
+                        or "\\" in record.path):
+                    raise ValueError("Chemin d'asset non canonique.")
+                resolved = self._safe_path(record.path)
+                if not self._is_inside(resolved, self.assets_root):
+                    raise ValueError("Asset enregistré hors du dossier Assets.")
+                if (not isinstance(record.kind, str) or not record.kind
+                        or type(record.size_bytes) is not int or record.size_bytes < 0
+                        or type(record.mtime_ns) is not int or record.mtime_ns < 0
+                        or not isinstance(record.sha256, str)
+                        or len(record.sha256) != 64
+                        or any(char not in "0123456789abcdef" for char in record.sha256)):
+                    raise ValueError("Métadonnées d'asset hors limites.")
+            except (TypeError, ValueError, AttributeError) as error:
                 raise ValueError("Métadonnées d'asset invalides.") from error
             if record.guid in self._records or record.path in self._by_path:
                 raise ValueError("GUID ou chemin dupliqué dans la base d'assets.")
@@ -110,9 +126,15 @@ class AssetDatabase:
         return digest.hexdigest()
 
     def scan(self) -> tuple[AssetRecord, ...]:
-        """Reconstruit l'index en conservant les GUID des chemins déjà connus."""
+        """Indexe les fichiers et conserve les GUID lors des déplacements non ambigus.
+
+        La correspondance exacte par chemin reste prioritaire. Pour un asset déplacé,
+        une empreinte (taille + SHA-256) unique dans l'ancien et le nouvel index
+        permet de conserver son GUID. Les contenus dupliqués restent volontairement
+        ambigus : aucun GUID n'est transféré arbitrairement.
+        """
         previous = dict(self._by_path)
-        discovered: list[AssetRecord] = []
+        discovered_files: list[tuple[Path, str, int, str]] = []
         if not self.assets_root.exists():
             self.assets_root.mkdir(parents=True)
         for directory, dirnames, filenames in os.walk(self.assets_root, followlinks=False):
@@ -133,16 +155,36 @@ class AssetDatabase:
                 if relative == _DATABASE_NAME:
                     continue
                 stat = path.stat()
-                old = previous.get(relative)
-                guid = old.guid if old else str(uuid5(NAMESPACE_URL, f"horror-engine://{relative}"))
-                discovered.append(AssetRecord(
-                    guid=guid,
-                    path=relative,
-                    kind=_KIND_BY_SUFFIX.get(path.suffix.lower(), "unknown"),
-                    size_bytes=stat.st_size,
-                    sha256=self._hash_file(path),
-                    mtime_ns=stat.st_mtime_ns,
+                discovered_files.append((
+                    path, relative, stat.st_size, self._hash_file(path)
                 ))
+
+        old_by_signature: dict[tuple[int, str], list[AssetRecord]] = {}
+        for record in previous.values():
+            old_by_signature.setdefault((record.size_bytes, record.sha256), []).append(record)
+        new_by_signature: dict[tuple[int, str], list[int]] = {}
+        for index, (_, relative, size, digest) in enumerate(discovered_files):
+            if relative not in previous:
+                new_by_signature.setdefault((size, digest), []).append(index)
+
+        moved_guids: dict[int, str] = {}
+        for signature, indices in new_by_signature.items():
+            old_records = old_by_signature.get(signature, [])
+            if len(indices) == 1 and len(old_records) == 1:
+                moved_guids[indices[0]] = old_records[0].guid
+
+        discovered: list[AssetRecord] = []
+        for index, (path, relative, size, digest) in enumerate(discovered_files):
+            old = previous.get(relative)
+            guid = old.guid if old else moved_guids.get(index, str(uuid4()))
+            discovered.append(AssetRecord(
+                guid=guid,
+                path=relative,
+                kind=_KIND_BY_SUFFIX.get(path.suffix.lower(), "unknown"),
+                size_bytes=size,
+                sha256=digest,
+                mtime_ns=path.stat().st_mtime_ns,
+            ))
         self._records = {record.guid: record for record in discovered}
         self._by_path = {record.path: record for record in discovered}
         self._save()
