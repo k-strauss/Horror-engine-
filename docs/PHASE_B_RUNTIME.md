@@ -52,6 +52,16 @@ Cette livraison est un **runtime headless minimal**, pas encore un lanceur de je
 7. Construire un exécutable autonome Windows x64, puis tester sur une machine propre sans Python ni éditeur.
 8. Tests d'intégration longue durée, reprise après erreur et profiling CPU/mémoire.
 
+## Validation CI de référence
+
+Révision validée : `17960a21637837f2a0303dee367986413913d148`.
+- Suite Python : 284 tests réussis, 1 ignoré.
+- C++20 : compilation réussie, tous les tests CTest passent.
+- pybind11 : extension compilée et 8 tests d'adaptateur réussis.
+- Environnement : GitHub Actions Linux ; pas de validation Windows/GPU matériel.
+
+Rapport : https://github.com/k-strauss/Horror-engine-/actions/runs/47820664611
+
 ## Commandes
 
 Depuis la racine du dépôt :
