@@ -56,6 +56,16 @@ Réserves connues :
 
 ## 4. Programme de développement
 
+### Avancement vérifié — Étape A (tranche de fondations)
+
+Une première tranche de l'étape A est implémentée dans `docs/PHASE_A_FONDATIONS.md` :
+- manifeste projet v2 avec UUID persistant et migration v1 non destructive (sauvegarde exacte avant réécriture) ;
+- index assets durci et conservation des GUID sur déplacement non ambigu par taille + SHA-256 ;
+- tests de régression dédiés aux migrations, déplacements, doublons et métadonnées invalides.
+
+**A n'est pas encore validée** : graphe de dépendances, références GUID généralisées, migrations de scènes explicites, fixtures de benchmark, profils CPU/GPU et récupération après crash restent à réaliser. Le document d'audit précise les critères de sortie.
+
+
 L'ordre ci-dessous est l'ordre recommandé d'exécution. Les numéros historiques 27 à 37 sont conservés comme références aux lots déjà documentés.
 
 ### PHASE A — Consolider les fondations
