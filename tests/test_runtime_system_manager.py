@@ -59,7 +59,7 @@ class RuntimeSystemManagerTests(unittest.TestCase):
         manager.register(RecordingSystem("bad", 1, events, fail="initialize"))
         with self.assertRaises(RuntimeError):
             manager.initialize(object())
-        self.assertEqual(events, ["init:ok", "init:bad", "shutdown:ok"])
+        self.assertEqual(events, ["init:ok", "init:bad", "shutdown:bad", "shutdown:ok"])
         self.assertFalse(manager.initialized)
 
     def test_start_failure_stops_started_systems_and_releases_all(self):
@@ -70,7 +70,7 @@ class RuntimeSystemManagerTests(unittest.TestCase):
         manager.initialize(object())
         with self.assertRaises(RuntimeError):
             manager.start()
-        self.assertEqual(events[-3:], ["stop:ok", "shutdown:bad", "shutdown:ok"])
+        self.assertEqual(events[-4:], ["stop:bad", "stop:ok", "shutdown:bad", "shutdown:ok"])
         self.assertFalse(manager.initialized)
         self.assertFalse(manager.started)
 
