@@ -85,6 +85,19 @@ class RuntimeSystemManagerTests(unittest.TestCase):
         self.assertIn("shutdown:broken", events)
         self.assertFalse(manager.initialized)
 
+    def test_registration_is_locked_before_first_initialize_callback(self):
+        manager = RuntimeSystemManager()
+        events = []
+        class ReentrantSystem(RecordingSystem):
+            def initialize(self, runtime):
+                super().initialize(runtime)
+                manager.register(RecordingSystem("late", 5, events))
+        manager.register(ReentrantSystem("reentrant", 0, events))
+        with self.assertRaises(RuntimeError):
+            manager.initialize(object())
+        self.assertEqual([item.name for item in manager.systems], ["reentrant"])
+        self.assertIn("shutdown:reentrant", events)
+
     def test_empty_manager_locks_registration_after_initialize(self):
         manager = RuntimeSystemManager()
         manager.initialize(object())
