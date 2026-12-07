@@ -67,6 +67,30 @@ class AssetDatabaseTests(unittest.TestCase):
                 original_record.guid,
             )
 
+    def test_guid_is_not_reused_when_original_path_still_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = root / "Assets" / "original.bin"
+            original.parent.mkdir(parents=True)
+            original.write_bytes(b"old-content")
+            database = AssetDatabase(root)
+            original_record = database.scan()[0]
+
+            original.write_bytes(b"new-content")
+            (root / "Assets" / "copy.bin").write_bytes(b"old-content")
+            records = database.scan()
+
+            self.assertEqual(len(records), 2)
+            self.assertEqual(len({record.guid for record in records}), 2)
+            self.assertEqual(
+                next(record for record in records if record.path.endswith("original.bin")).guid,
+                original_record.guid,
+            )
+            self.assertNotEqual(
+                next(record for record in records if record.path.endswith("copy.bin")).guid,
+                original_record.guid,
+            )
+
     def test_rejects_malformed_asset_metadata_and_outside_assets_path(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
