@@ -64,6 +64,42 @@ class SceneSerializationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             SceneSerializer.from_dict(data)
 
+    def test_texture_and_audio_asset_guids_round_trip(self):
+        texture_guid = "00000000-0000-0000-0000-000000000011"
+        sound_guid = "00000000-0000-0000-0000-000000000012"
+        scene = Scene("Ressources GUID")
+        obj = GameObject("Lampe")
+        material = Material(texture_path="Assets/Textures/metal.png", texture_guid=texture_guid)
+        obj.add_component(MeshComponent(create_cube(), material))
+        obj.add_component(AudioSourceComponent("Assets/Audio/hum.wav", sound_guid=sound_guid))
+        scene.add_object(obj)
+
+        payload = SceneSerializer.to_dict(scene)
+        self.assertEqual(payload["version"], 10)
+        mesh_data, audio_data = payload["scene"]["objects"][0]["components"]
+        self.assertEqual(mesh_data["material"]["texture_guid"], texture_guid)
+        self.assertEqual(audio_data["sound_guid"], sound_guid)
+
+        restored = SceneSerializer.from_dict(payload)
+        restored_obj = restored.find_by_name("Lampe")[0]
+        self.assertEqual(restored_obj.get_component(MeshComponent).material.texture_guid, texture_guid)
+        self.assertEqual(restored_obj.get_component(AudioSourceComponent).sound_guid, sound_guid)
+
+    def test_version_nine_scene_remains_compatible_without_resource_guids(self):
+        scene = Scene("Compatibilité v9")
+        obj = GameObject("Ressources")
+        obj.add_component(MeshComponent(create_cube(), Material(texture_path="old.png")))
+        obj.add_component(AudioSourceComponent("old.wav"))
+        scene.add_object(obj)
+        payload = SceneSerializer.to_dict(scene)
+        payload["version"] = 9
+        payload["scene"]["objects"][0]["components"][0]["material"].pop("texture_guid")
+        payload["scene"]["objects"][0]["components"][1].pop("sound_guid")
+        restored = SceneSerializer.from_dict(payload)
+        restored_obj = restored.find_by_name("Ressources")[0]
+        self.assertIsNone(restored_obj.get_component(MeshComponent).material.texture_guid)
+        self.assertIsNone(restored_obj.get_component(AudioSourceComponent).sound_guid)
+
     def test_horror_flicker_component_round_trip(self):
         from engine.gameplay.horror import HorrorLightFlickerComponent
         scene = Scene("Lumière instable")
@@ -72,7 +108,7 @@ class SceneSerializationTests(unittest.TestCase):
         lamp.add_component(HorrorLightFlickerComponent(strength=0.55, frequency=9.0, seed=42))
         scene.add_object(lamp)
         data = SceneSerializer.to_dict(scene)
-        self.assertEqual(data["version"], 9)
+        self.assertEqual(data["version"], 10)
         restored = SceneSerializer.from_dict(data)
         flicker = restored.find_by_name("Lampe")[0].get_component(HorrorLightFlickerComponent)
         self.assertEqual((flicker.strength, flicker.frequency, flicker.seed), (0.55, 9.0, 42))
