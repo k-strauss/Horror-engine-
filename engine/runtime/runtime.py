@@ -191,12 +191,11 @@ class GameRuntime:
             isinstance(max_frames, bool) or not isinstance(max_frames, int) or max_frames < 0
         ):
             raise ValueError("max_frames doit être un entier positif ou nul.")
-        self.start()
-        if max_frames == 0:
-            self.shutdown()
-            return self.stats
-        previous = time.perf_counter()
         try:
+            self.start()
+            if max_frames == 0:
+                return self.stats
+            previous = time.perf_counter()
             while self.state is RuntimeState.RUNNING:
                 now = time.perf_counter()
                 self.step(now - previous)
@@ -209,6 +208,7 @@ class GameRuntime:
         except KeyboardInterrupt:
             return self.stats
         finally:
+            # Aussi exécuté si start() échoue après une initialisation partielle.
             self.shutdown()
 
     def stop(self) -> None:
