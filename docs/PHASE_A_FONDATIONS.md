@@ -15,7 +15,8 @@
 - [x] Références GUID optionnelles pour maillages, textures PBR et sources audio ; résolution GUID→chemin à l'ouverture du Runtime.
 - [ ] Références GUID généralisées à tous les types d'assets et composants (polices, environnements, matériaux autonomes, scripts, scènes et dépendances binaires restent à intégrer).
 - [ ] Autosave, récupération après crash et migrations de scènes explicites par version.
-- [ ] Mesures de performance de référence complètes (CPU, mémoire, rendu et GPU).
+- [x] Outil reproductible de benchmark CPU/mémoire Python (index assets, graphe, chargement et sérialisation de scène).
+- [ ] Mesures GPU/VRAM et rendu sur cartes réelles ; la mesure CPU/mémoire native complète reste également à compléter.
 - [ ] Scènes de benchmark représentatives versionnées dans le dépôt.
 
 ## 1. Cartographie observée
@@ -149,6 +150,16 @@ Ne pas déclarer l'étape A « validée » avant que ces critères et la CI soie
 
 `AssetDependencyGraph` analyse les références de type GUID et les champs JSON de chemins connus (`texture_path`, `sound_path`, `asset_path`, etc.). Il construit des arêtes GUID→GUID, signale les références introuvables et détecte les cycles. Il s'agit d'une première analyse statique : elle ne remplace pas encore un graphe exhaustif couvrant tous les formats binaires, scripts et dépendances implicites.
 
-## 8. Prochaine étape
+## 8. Benchmark CPU/mémoire
+
+Depuis la racine du dépôt :
+
+```bash
+python tools/benchmark_foundations.py ./MonProjet --iterations 5
+```
+
+Le script produit un rapport JSON comprenant la plateforme, la version de Python, les temps moyens/médians/min/max et le pic mémoire tracé pour l'indexation, le graphe, le chargement et la sérialisation. Il ne mesure pas le GPU ni toute la mémoire native.
+
+## 9. Prochaine étape
 
 Le Runtime headless initial est maintenant disponible dans `engine/runtime` (voir `docs/PHASE_B_RUNTIME.md`). Les GUID texture/audio sont sérialisés et résolus automatiquement. Les critères non cochés ci-dessus restent des conditions de clôture de A.
