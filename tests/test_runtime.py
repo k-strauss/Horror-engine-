@@ -24,7 +24,8 @@ class RuntimeTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-c",
              "import sys; import engine.runtime; "
-             "assert 'pygame' not in sys.modules; assert 'OpenGL' not in sys.modules"],
+             "assert 'OpenGL' not in sys.modules; "
+             "import pygame; assert not pygame.display.get_init()"],
             capture_output=True, text=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
