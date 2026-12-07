@@ -77,6 +77,22 @@ class RuntimeTests(unittest.TestCase):
                 runtime.initialize()
             self.assertEqual(runtime.state, RuntimeState.FAILED)
 
+    def test_zero_frame_run_shuts_down_without_advancing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            runtime = GameRuntime(self.make_project(Path(directory)))
+            stats = runtime.run(max_frames=0)
+            self.assertEqual(stats.frame_count, 0)
+            self.assertEqual(stats.simulation_steps, 0)
+            self.assertEqual(runtime.state, RuntimeState.STOPPED)
+
+    def test_boolean_timing_values_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project_path = self.make_project(Path(directory))
+            with self.assertRaises(ValueError):
+                GameRuntime(project_path, fixed_delta=True)
+            with self.assertRaises(ValueError):
+                GameRuntime(project_path, max_frame_delta=True)
+
     def test_invalid_time_and_lifecycle_transitions_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             runtime = GameRuntime(self.make_project(Path(directory)))
