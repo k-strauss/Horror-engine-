@@ -1,0 +1,5 @@
+{
+  "name": "HORROR ENGINE — Éditeur 3D",
+  "description": "Moteur de création de jeux vidéo 3D spécialisé dans l'horreur : éditeur de scène, matériaux PBR, ombres dynamiques, IBL, post-traitement, physique AABB, audio 3D, IA de monstres et mode jeu FPS.",
+  "requestFramePermissions": []
+}
