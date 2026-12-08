@@ -35,6 +35,8 @@ interface PhysicsBody {
   half: Vec3;
   minimum: Vec3;
   maximum: Vec3;
+  // Porte ouverte : ne bloque plus les déplacements mais reste visée par les raycasts.
+  passable: boolean;
 }
 
 export class PhysicsSystem {
@@ -86,6 +88,10 @@ export class PhysicsSystem {
         Math.abs(collider.size[1] * world.scale[1]) * 0.5,
         Math.abs(collider.size[2] * world.scale[2]) * 0.5,
       ];
+      const interactable = getComponent(obj, "InteractableComponent");
+      const passable = Boolean(
+        interactable && interactable.enabled && interactable.action === "toggle_door" && interactable.isOpen,
+      );
       bodies.push({
         obj,
         collider,
@@ -95,6 +101,7 @@ export class PhysicsSystem {
         half,
         minimum: vec3Sub(center, half),
         maximum: vec3Add(center, half),
+        passable,
       });
     }
     return bodies;
@@ -135,6 +142,7 @@ export class PhysicsSystem {
       const first = bodies[i];
       for (let j = i + 1; j < bodies.length; j++) {
         const second = bodies[j];
+        if (first.passable || second.passable) continue;
         const invA = this.inverseMass(first);
         const invB = this.inverseMass(second);
         if (invA + invB <= 0.0) continue;

@@ -4,6 +4,8 @@ import {
   GameObjectData,
   MeshDescriptor,
   Quat,
+  quatFromAxisAngle,
+  quatMultiply,
   quatNormalize,
   SceneData,
   Vec2,
@@ -68,6 +70,29 @@ function readMesh(raw: unknown): MeshDescriptor {
     };
   }
   const name = typeof m.name === "string" ? m.name : "mesh";
+
+  // Un maillage personnalisé est reconnu d'abord par sa géométrie, jamais par son nom
+  // (un nom contenant « sol » ou « plan » était auparavant converti à tort en plan).
+  if (Array.isArray(m.positions) && m.positions.length > 3 && Array.isArray(m.indices)) {
+    const positions = (m.positions as unknown[]).map((p) => readVec3(p, "sommet"));
+    const indices = (m.indices as unknown[]).map((i) => {
+      if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i >= positions.length) {
+        throw new Error("Indice de maillage invalide.");
+      }
+      return i;
+    });
+    return {
+      kind: "custom",
+      custom: {
+        name,
+        positions,
+        indices,
+        normals: Array.isArray(m.normals) ? (m.normals as unknown[]).map((n) => readVec3(n, "normale")) : [],
+        uvs: Array.isArray(m.uvs) ? (m.uvs as Vec2[]) : [],
+      },
+    };
+  }
+
   const lower = name.toLowerCase();
   if (lower.includes("sphere") || lower.includes("sphère")) {
     return { kind: "sphere", radius: 0.5, segments: 24, rings: 16 };
@@ -77,18 +102,6 @@ function readMesh(raw: unknown): MeshDescriptor {
   }
   if (lower.includes("plane") || lower.includes("plan") || lower.includes("sol")) {
     return { kind: "plane", size: 8.0 };
-  }
-  if (Array.isArray(m.positions) && m.positions.length > 3 && Array.isArray(m.indices)) {
-    return {
-      kind: "custom",
-      custom: {
-        name,
-        positions: (m.positions as unknown[]).map((p) => readVec3(p, "sommet")),
-        indices: m.indices as number[],
-        normals: Array.isArray(m.normals) ? (m.normals as unknown[]).map((n) => readVec3(n, "normale")) : [],
-        uvs: Array.isArray(m.uvs) ? (m.uvs as Vec2[]) : [],
-      },
-    };
   }
   return { kind: "cube", size: 1.0 };
 }
@@ -418,15 +431,25 @@ function readObject(raw: unknown, version: number): GameObjectData {
         unlockedMessage: typeof c.unlocked_message === "string" ? c.unlocked_message : "La serrure s'ouvre.",
       });
     } else if (type === "InteractableComponent" && version >= 5) {
+      const openAngleDegrees = finiteNum(c.open_angle_degrees ?? 90.0, "open_angle_degrees");
+      const isOpen = Boolean(c.is_open ?? false);
+      // La rotation sauvegardée d'une porte ouverte est déjà la rotation « ouverte » :
+      // on retrouve la rotation fermée en retirant l'angle d'ouverture, sinon la porte
+      // se refermait dans le mauvais sens après un rechargement.
+      const closedRotation: Quat = isOpen
+        ? quatNormalize(
+            quatMultiply(rotation, quatFromAxisAngle([0, 1, 0], (-openAngleDegrees * Math.PI) / 180.0)),
+          )
+        : [rotation[0], rotation[1], rotation[2], rotation[3]];
       components.push({
         type: "InteractableComponent",
         enabled,
         prompt: typeof c.prompt === "string" ? c.prompt : "Interagir",
         maxDistance: finiteNum(c.max_distance ?? 2.8, "max_distance"),
         action: c.action === "toggle_active" ? "toggle_active" : "toggle_door",
-        openAngleDegrees: finiteNum(c.open_angle_degrees ?? 90.0, "open_angle_degrees"),
-        isOpen: Boolean(c.is_open ?? false),
-        closedRotation: [...rotation],
+        openAngleDegrees,
+        isOpen,
+        closedRotation,
       });
     } else {
       throw new Error(`Type de composant non pris en charge : ${String(type)}`);

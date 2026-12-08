@@ -185,7 +185,9 @@ export class MonsterAISystem {
       const step = Math.min(distance, speed * dt);
       monster.transform.position = vec3Add(monster.transform.position, vec3Scale(dir, step));
     }
-    const yaw = Math.atan2(dir[0], -dir[2]);
+    // Une rotation de yaw autour de +Y oriente l'avant (0,0,-1) vers (-sin, 0, -cos) :
+    // il faut donc inverser le signe de X pour que le monstre regarde vraiment vers dir.
+    const yaw = Math.atan2(-dir[0], -dir[2]);
     monster.transform.rotation = quatFromAxisAngle([0, 1, 0], yaw);
     return false;
   }
