@@ -6,6 +6,7 @@
   "author": "k-strauss",
   "type": "module",
   "main": "electron/main.cjs",
+  "packageManager": "npm@10.9.9",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
@@ -30,7 +31,7 @@
     "electron-builder": "^26.18.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
-    "vite": "^8.4.2"
+    "vite": "^7.0.0"
   },
   "build": {
     "appId": "com.horrorengine.editor",
